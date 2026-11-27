@@ -1,16 +1,14 @@
 {
   "name": "flaks-gestion",
   "version": "1.0.0",
-  "description": "Plataforma de gestión interna de Flaks (tareas, clientes, facturación, gastos, caja y documentos).",
+  "description": "Plataforma de gestión administrativa de Flaks (clientes, facturación, gastos, caja y documentos).",
   "private": true,
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "seed": "node db/seed.js",
     "import": "node db/importar.js",
-    "import-contenido": "node db/importar-contenido.js",
-    "generar-datos": "node scripts/generar-datos-iniciales.js",
-    "generar-contenido": "node scripts/generar-contenido-historias.js"
+    "generar-datos": "node scripts/generar-datos-iniciales.js"
   },
   "engines": {
     "node": ">=18"

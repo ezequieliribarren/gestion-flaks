@@ -6,12 +6,8 @@ const db = require('../db');
 
 const router = express.Router();
 
-function inicio(user) {
-  return user && user.rol === 'contenido' ? '/contenido' : '/inicio';
-}
-
 router.get('/login', (req, res) => {
-  if (req.session.user) return res.redirect(inicio(req.session.user));
+  if (req.session.user) return res.redirect('/inicio');
   res.render('login', { layout: false, error: null });
 });
 
@@ -25,7 +21,7 @@ router.post('/login', (req, res) => {
   }
 
   req.session.user = { id: user.id, nombre: user.nombre, usuario: user.usuario, rol: user.rol || 'admin' };
-  const dest = (user.rol === 'contenido') ? '/contenido' : (req.session.returnTo || '/inicio');
+  const dest = req.session.returnTo || '/inicio';
   delete req.session.returnTo;
   res.redirect(dest);
 });

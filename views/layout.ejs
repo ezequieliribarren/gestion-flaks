@@ -183,21 +183,21 @@
           };
           return '<svg ' + attrs + '>' + (paths[name] || '') + '</svg>';
         }
-        // Grupos del menú. { href|null, label, icon, hijos:[[href,label,icon]] }
-        const navGrupos = esAdmin ? [
+        // Grupos del menú. { href, label, icon, hijos:[[href,label,icon]] } — nav plana,
+        // sin niveles: ya no hace falta agrupar (Tareas/Contenido/Flaks/Objetivos se sacaron).
+        const navGrupos = [
           { href: '/inicio', label: 'Inicio', icon: 'home', hijos: [] },
-          { href: '/tareas', label: 'Tareas', icon: 'tasks', hijos: [] },
-          { href: '/tareas/flaks', label: 'Flaks', icon: 'building', hijos: [] },
-          { href: '/clientes', label: 'Clientes', icon: 'users', hijos: [['/contenido', 'Contenido', 'camera']] },
-          { href: null, label: 'Administración', icon: 'chart', hijos: [['/facturacion', 'Facturación', 'receipt'], ['/gastos', 'Gastos', 'tag'], ['/caja', 'Caja', 'wallet']] },
-        ] : [
-          { href: '/contenido', label: 'Contenido', icon: 'camera', hijos: [] },
+          { href: '/clientes', label: 'Clientes', icon: 'users', hijos: [] },
+          { href: '/facturacion', label: 'Facturación', icon: 'receipt', hijos: [] },
+          { href: '/gastos', label: 'Gastos', icon: 'tag', hijos: [] },
+          { href: '/caja', label: 'Caja', icon: 'wallet', hijos: [] },
         ];
         // lista plana para la barra inferior (mobile)
-        const navFlat = esAdmin
-          ? [['/inicio', 'Inicio', 'home'], ['/tareas', 'Tareas', 'tasks'], ['/tareas/flaks', 'Flaks', 'building'], ['/clientes', 'Clientes', 'users'], ['/facturacion', 'Admin', 'chart']]
-          : [['/contenido', 'Contenido', 'camera']];
-        function _act(h) { return h === '/tareas' ? currentPath === '/tareas' : currentPath.indexOf(h) === 0; }
+        const navFlat = [
+          ['/inicio', 'Inicio', 'home'], ['/clientes', 'Clientes', 'users'], ['/facturacion', 'Facturación', 'receipt'],
+          ['/gastos', 'Gastos', 'tag'], ['/caja', 'Caja', 'wallet'],
+        ];
+        function _act(h) { return currentPath.indexOf(h) === 0; }
       %>
       <nav class="flex-1 py-2 space-y-0.5 px-3 overflow-y-auto">
         <% navGrupos.forEach(function(g){ %>
@@ -255,7 +255,7 @@
   <% if (navFlat.length > 1) { %>
   <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid pb-[env(safe-area-inset-bottom)]"
        style="grid-template-columns: repeat(<%= navFlat.length %>, minmax(0, 1fr));">
-    <% navFlat.forEach(function(item){ const activo = _act(item[0]) || (item[0] === '/facturacion' && (currentPath.indexOf('/gastos') === 0 || currentPath.indexOf('/caja') === 0)); %>
+    <% navFlat.forEach(function(item){ const activo = _act(item[0]); %>
       <a href="<%= item[0] %>" class="flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] <%= activo ? 'text-brand-600' : 'text-slate-400' %>">
         <span class="leading-none"><%- icono(item[2], 20) %></span>
         <span class="leading-none"><%= item[1] %></span>
@@ -300,7 +300,7 @@
       <div class="relative bg-white rounded-xl shadow-card-hover w-full max-w-md p-5 max-h-[85vh] overflow-y-auto border-t-4 border-amber-400">
         <button type="button" onclick="document.getElementById('venc-popup').hidden=true" class="absolute top-3 right-3 text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
         <h3 class="font-semibold text-slate-800 mb-1">⚠ Vencimientos importantes</h3>
-        <p class="text-xs text-slate-500 mb-3">Se generaron tareas de renovación que todavía no viste.</p>
+        <p class="text-xs text-slate-500 mb-3">Avisos de renovación que todavía no viste.</p>
         <ul class="space-y-2 mb-4">
           <% vencimientosPopup.forEach(function(n){ %>
             <li>

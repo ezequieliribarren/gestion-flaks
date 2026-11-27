@@ -39,19 +39,9 @@ function seedUsers(log = console.log) {
   if (g.faltan) log('! Falta GERMAN_USERNAME / GERMAN_PASSWORD — se omite.');
   if (e.faltan) log('! Falta EZEQUIEL_USERNAME / EZEQUIEL_PASSWORD — se omite.');
 
-  // Usuario opcional con acceso SOLO al módulo Contenido.
-  const c = upsertUser(
-    limpiar(process.env.CONTENIDO_NOMBRE) || 'Contenido',
-    process.env.CONTENIDO_USERNAME,
-    process.env.CONTENIDO_PASSWORD,
-    'contenido',
-    log
-  );
-  if (c.faltan) log('· CONTENIDO_USERNAME / CONTENIDO_PASSWORD no configurados — sin usuario de contenido (opcional).');
-
   const total = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   log(`Usuarios en la base: ${total}`);
-  return g.hecho || e.hecho || c.hecho;
+  return g.hecho || e.hecho;
 }
 
 module.exports = { seedUsers };

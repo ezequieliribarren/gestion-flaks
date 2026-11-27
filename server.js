@@ -11,8 +11,7 @@ const expressLayouts = require('express-ejs-layouts');
 const db = require('./db');
 const { seedUsers } = require('./db/seed-users');
 const { importarDatosIniciales } = require('./db/importar');
-const { importarContenidoHistorico } = require('./db/importar-contenido');
-const { requireAuth, soloAdmin } = require('./middleware/auth');
+const { requireAuth } = require('./middleware/auth');
 const fmt = require('./lib/format');
 
 // Al arrancar, crea/actualiza a German y Ezequiel desde las variables de entorno.
@@ -36,25 +35,11 @@ try {
   console.error('Error importando datos iniciales:', e);
 }
 
-// Importa (una sola vez) el histórico de links de historias de SISTEMA CONTINUO.
-try {
-  importarContenidoHistorico();
-} catch (e) {
-  console.error('Error importando histórico de contenido:', e);
-}
-
 // Une (una sola vez) los clientes de Sistema Continuo bajo un mismo grupo.
 try {
   require('./db/vincular-grupo').vincularGrupoSistemaContinuo();
 } catch (e) {
   console.error('Error vinculando grupo Sistema Continuo:', e);
-}
-
-// Habilita (una sola vez) Contenido para los sub-clientes de Sistema Continuo (solapas).
-try {
-  require('./db/habilitar-contenido-grupo').habilitarContenidoGrupoSistemaContinuo();
-} catch (e) {
-  console.error('Error habilitando Contenido del grupo Sistema Continuo:', e);
 }
 
 // Migra (una sola vez) trabajos_unicos "realizado"/"adeuda" al modelo Trabajos/Cobros.
@@ -100,24 +85,16 @@ app.use(
   })
 );
 
-// Revisión de avance de contenido (Sheets) en la última semana del mes: al arrancar y cada 1 hora.
-const { revisar: revisarRedes, revisarThrottled: revisarRedesThrottled } = require('./lib/redes-alertas');
-revisarRedes().catch((e) => console.error('redes-alertas inicial:', e.message));
-setInterval(() => { revisarRedes().catch(() => {}); }, 60 * 60 * 1000).unref();
-
-// Vencimientos (de clientes o internos de Flaks): 3 días antes crean tarea + notificación.
+// Vencimientos de clientes (dominio, hosting, licencias): 3 días antes, notificación.
 const { revisar: revisarVencimientos, revisarThrottled: revisarVencimientosThrottled } = require('./lib/vencimientos');
 try { revisarVencimientos(); } catch (e) { console.error('vencimientos inicial:', e.message); }
 setInterval(() => { try { revisarVencimientos(); } catch (e) { /* noop */ } }, 60 * 60 * 1000).unref();
 
 // Helpers disponibles en todas las vistas.
-const { esAdmin } = require('./middleware/auth');
 const { contarNoLeidas } = require('./lib/participacion');
 app.use((req, res, next) => {
-  revisarRedesThrottled();
   revisarVencimientosThrottled();
   res.locals.currentUser = req.session.user || null;
-  res.locals.esAdmin = esAdmin(req.session.user);
   res.locals.currentPath = req.path;
   res.locals.fmt = fmt;
   res.locals.flash = req.session.flash || null;
@@ -133,18 +110,15 @@ app.use((req, res, next) => {
 
 // --- Rutas ---
 app.use('/', require('./routes/auth'));
-app.use('/inicio', requireAuth, soloAdmin, require('./routes/inicio'));
+app.use('/inicio', requireAuth, require('./routes/inicio'));
 app.use('/notificaciones', requireAuth, require('./routes/notificaciones'));
-app.use('/contenido', requireAuth, require('./routes/contenido'));
-app.use('/tareas', requireAuth, soloAdmin, require('./routes/tareas'));
-app.use('/clientes', requireAuth, soloAdmin, require('./routes/clientes'));
-app.use('/facturacion', requireAuth, soloAdmin, require('./routes/facturacion'));
-app.use('/gastos', requireAuth, soloAdmin, require('./routes/gastos'));
-app.use('/caja', requireAuth, soloAdmin, require('./routes/caja'));
-app.use('/documentos', requireAuth, soloAdmin, require('./routes/documentos'));
+app.use('/clientes', requireAuth, require('./routes/clientes'));
+app.use('/facturacion', requireAuth, require('./routes/facturacion'));
+app.use('/gastos', requireAuth, require('./routes/gastos'));
+app.use('/caja', requireAuth, require('./routes/caja'));
+app.use('/documentos', requireAuth, require('./routes/documentos'));
 
-app.get('/', requireAuth, (req, res) =>
-  res.redirect(req.session.user.rol === 'contenido' ? '/contenido' : '/inicio'));
+app.get('/', requireAuth, (req, res) => res.redirect('/inicio'));
 
 // 404
 app.use((req, res) => {

@@ -12,10 +12,8 @@ const router = express.Router();
 
 const CATEGORIAS = ['presupuesto', 'tutorial', 'otro'];
 
-// Si el pedido vino desde la solapa de Documentos dentro de Flaks, vuelve ahí; si no, a /documentos.
-function volver(req) {
-  const ref = req.get('referer') || '';
-  return ref.indexOf('/tareas/flaks') >= 0 ? '/tareas/flaks#documentos' : '/documentos';
+function volver() {
+  return '/documentos';
 }
 
 const EXT_PERMITIDAS = ['.pdf', '.doc', '.docx', '.txt'];

@@ -5,11 +5,9 @@ const db = require('../db');
 const fmt = require('../lib/format');
 const { facturacionDelMes, gastosDelMes } = require('../lib/billing');
 const { cuentaCorrienteGlobal } = require('../lib/billing');
-const { resumenCliente, periodoActual } = require('../lib/redes-sheet');
-const { metasSemanaDe } = require('../lib/redes-metas');
 const { dolarMEP, climaCaba } = require('../lib/externos');
 const { TARJETAS, saludo, ocultasDe, ocultar, mostrar } = require('../lib/inicio');
-const { objetivosVigentes } = require('../lib/objetivos');
+const { proximos: vencimientosProximos } = require('../lib/vencimientos');
 
 const router = express.Router();
 
@@ -79,55 +77,11 @@ function totalGrupo(filas, nombreRaiz) {
   return filas.filter((f) => miembros.has(f.cliente_id)).reduce((a, f) => a + f.monto, 0);
 }
 
-// Tareas "Renovar…" generadas por vencimientos (clientes o internos de Flaks) que
-// todavía están abiertas, para mostrarlas juntas en Inicio sin importar de dónde salieron.
+// Vencimientos de clientes (dominio, hosting, licencias) próximos a vencer o ya
+// vencidos, para la tarjeta de Inicio.
 function vencimientosImportantes() {
-  const filas = db.prepare(`
-    SELECT t.id, t.nombre, t.fecha_cierre, t.cliente_id, c.nombre AS cliente_nombre
-    FROM tareas t LEFT JOIN clientes c ON c.id = t.cliente_id
-    WHERE t.origen = 'vencimiento' AND t.estado <> 'completada'
-    ORDER BY t.fecha_cierre
-  `).all();
+  const filas = vencimientosProximos(14);
   return { total: filas.length, filas: filas.slice(0, 3) };
-}
-
-function tareasVencidas() {
-  const filas = db.prepare(`
-    SELECT id, nombre, fecha_cierre, estado
-    FROM tareas
-    WHERE fecha_cierre IS NOT NULL AND estado <> 'completada'
-  `).all();
-  const vencidas = filas
-    .map((t) => ({ ...t, v: fmt.estadoVencimiento(t.fecha_cierre, false) }))
-    .filter((t) => t.v.vencida)
-    .sort((a, b) => b.v.dias - a.v.dias);
-  return { total: vencidas.length, titulos: vencidas.slice(0, 3).map((t) => t.nombre) };
-}
-
-// Para cada cliente con Sheet, compara lo publicado esta semana contra su meta de
-// la semana (propia o default) y arma la lista de "cuánto le falta a cada uno".
-async function contenidoSemana() {
-  const clientes = db.prepare(
-    "SELECT * FROM clientes WHERE redes = 1 AND redes_sheet_url IS NOT NULL AND redes_sheet_url <> ''"
-  ).all();
-  if (!clientes.length) return { hayClientes: false };
-
-  const periodo = periodoActual().periodo;
-  const resultados = await Promise.all(clientes.map(async (c) => {
-    const metas = metasSemanaDe(c.id, periodo);
-    let avance;
-    try { avance = await resumenCliente(c, metas); } catch (e) { avance = null; }
-    if (!avance || !avance.ok) return null;
-    const semAct = avance.posteos.semanas.find((s) => s.n === avance.posteos.semana_actual);
-    if (!semAct) return null;
-    return { cliente: c.nombre, meta: semAct.meta, hechos: semAct.cantidad, faltante: Math.max(0, semAct.meta - semAct.cantidad) };
-  }));
-
-  const validos = resultados.filter(Boolean);
-  const conFaltante = validos.filter((r) => r.faltante > 0).sort((a, b) => b.faltante - a.faltante);
-  const totalFaltante = conFaltante.reduce((a, r) => a + r.faltante, 0);
-
-  return { hayClientes: true, totalClientes: clientes.length, conFaltante, totalFaltante };
 }
 
 // Trabajos únicos pendientes de cobro cuya fecha (mes al que pertenecen) es de un
@@ -173,8 +127,7 @@ router.get('/', async (req, res) => {
   const factAnterior = facturacionDelMes(anterior.anio, anterior.mes);
   const factPosterior = facturacionDelMes(posterior.anio, posterior.mes, { incluirPotenciales: true });
 
-  const [contenido, dolar, clima] = await Promise.all([
-    contenidoSemana().catch(() => ({ hayClientes: false })),
+  const [dolar, clima] = await Promise.all([
     dolarMEP().catch(() => null),
     climaCaba().catch(() => null),
   ]);
@@ -184,9 +137,7 @@ router.get('/', async (req, res) => {
     saludoTexto: saludo(req.session.user.nombre),
     ocultas,
     TARJETAS,
-    tareasVencidas: tareasVencidas(),
     vencimientosImportantes: vencimientosImportantes(),
-    contenido,
     saldoSocios: cuentaCorrienteGlobal(),
     pagosPendientes: { total: pendientesMes.length, monto: pendientesMes.reduce((a, f) => a + f.monto, 0), filas: pendientesMes.slice(0, 3) },
     deudaAntigua: deudaAntigua(prefijo),
@@ -205,7 +156,6 @@ router.get('/', async (req, res) => {
       tarjetaPublicidadDe(anterior.anio, anterior.mes),
       tarjetaPublicidadDe(anio, mes),
     ],
-    objetivos: objetivosVigentes(),
     nombreMes: fmt.nombreMes(mes),
     dolar,
     clima,

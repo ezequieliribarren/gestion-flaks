@@ -7,8 +7,6 @@ const multer = require('multer');
 const db = require('../db');
 const audit = require('../lib/audit');
 const { STORAGE_DIR, UPLOADS_DIR } = require('../lib/paths');
-const { resumenCliente, periodoActual } = require('../lib/redes-sheet');
-const { metasSemanaDe } = require('../lib/redes-metas');
 const { registrarCambioMonto } = require('../lib/billing');
 const { revisar: revisarVencimientos } = require('../lib/vencimientos');
 
@@ -112,7 +110,6 @@ router.get('/', (req, res) => {
         (SELECT COALESCE(SUM(monto_mensual),0) FROM trabajos_recurrentes WHERE cliente_id = c.id AND activo = 1)
           + (SELECT COALESCE(SUM(monto),0) FROM trabajos_unicos WHERE cliente_id = c.id AND estado = 'pendiente')
           + (SELECT COALESCE(SUM(monto),0) FROM cobros WHERE cliente_id = c.id) AS total_facturado,
-        (SELECT COUNT(*) FROM tareas WHERE cliente_id = c.id AND estado != 'completada') AS tareas_abiertas,
         (SELECT COUNT(*) FROM trabajos_unicos WHERE cliente_id = c.id AND estado = 'potencial') AS trabajos_potenciales,
         ${ESTADO_EFECTIVO} AS estado_efectivo
       FROM clientes c
@@ -158,20 +155,12 @@ router.post('/', (req, res) => {
   });
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', (req, res) => {
   const cliente = db.prepare('SELECT * FROM clientes WHERE id = ?').get(req.params.id);
   if (!cliente) return res.status(404).render('error', { titulo: 'No encontrado', mensaje: 'El cliente no existe.' });
 
   const d = new Date();
   const mesPrefijo = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-
-  const tareasActivas = db.prepare("SELECT COUNT(*) AS n FROM tareas WHERE cliente_id = ? AND estado <> 'completada'").get(cliente.id).n;
-
-  let avanceContenido = null;
-  if (cliente.redes && cliente.redes_sheet_url) {
-    const per = periodoActual();
-    try { avanceContenido = await resumenCliente(cliente, metasSemanaDe(cliente.id, per.periodo)); } catch (e) { avanceContenido = { ok: false, error: e.message }; }
-  }
 
   const recurrentes = db.prepare(`
     SELECT tr.* FROM trabajos_recurrentes tr WHERE tr.cliente_id = ? ORDER BY tr.activo DESC, tr.nombre
@@ -198,13 +187,13 @@ router.get('/:id', async (req, res) => {
   const cobros = db.prepare('SELECT * FROM cobros WHERE cliente_id = ? ORDER BY fecha DESC').all(cliente.id);
   const mensualTotal = recurrentes.filter((r) => r.activo).reduce((a, r) => a + r.monto_mensual, 0);
 
-  const tareasMes = db.prepare(`
-    SELECT * FROM tareas
-    WHERE cliente_id = ? AND fecha_cierre IS NOT NULL AND substr(fecha_cierre,1,7) = ?
-    ORDER BY estado, fecha_cierre
-  `).all(cliente.id, mesPrefijo);
-
   const vencimientos = db.prepare('SELECT * FROM vencimientos WHERE cliente_id = ? ORDER BY fecha').all(cliente.id);
+
+  // Resumen para la solapa "Resumen": qué falta cobrar y el próximo vencimiento,
+  // a partir de los mismos datos ya cargados arriba (sin consultas nuevas).
+  const pendientesCobro = unicos.filter((u) => u.estado !== 'potencial' && u.restante > 0.005);
+  const pendienteCobro = { total: pendientesCobro.length, monto: pendientesCobro.reduce((a, u) => a + u.restante, 0), filas: pendientesCobro };
+  const proximoVencimiento = vencimientos.find((v) => v.activo) || null;
 
   const clientesLista = db.prepare('SELECT id, nombre FROM clientes ORDER BY nombre COLLATE NOCASE').all();
 
@@ -223,9 +212,8 @@ router.get('/:id', async (req, res) => {
     cobros,
     hoyISO: hoyISO(),
     mensualTotal,
-    tareasMes,
-    tareasActivas,
-    avanceContenido,
+    pendienteCobro,
+    proximoVencimiento,
     vencimientos,
     periodoActual: mesPrefijo,
     clientesLista,

@@ -27,8 +27,6 @@
   const n = { activo: conteo.activo || 0, potencial: conteo.potencial || 0, inactivo: conteo.inactivo || 0, total: conteo.total || 0 };
 %>
 
-<%- include('../partials/subnav') %>
-
 <div class="flex items-center justify-between mb-4 gap-3">
   <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Clientes</h1>
   <a href="/clientes/nuevo" class="btn bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-4 py-2 shadow-card whitespace-nowrap">+ Agregar cliente</a>
@@ -101,7 +99,6 @@
             </div>
             <div class="text-xs text-slate-500 space-y-0.5">
               <div><%= fmt.formatARS(c.mensual) %> <span class="text-slate-400">/ mes</span></div>
-              <div><%= c.tareas_abiertas %> tarea<%= c.tareas_abiertas === 1 ? '' : 's' %> abierta<%= c.tareas_abiertas === 1 ? '' : 's' %></div>
             </div>
           </div>
         </a>
@@ -121,7 +118,6 @@
           <th class="px-4 py-3 font-medium">Estado</th>
           <th class="px-4 py-3 font-medium text-right">Mensual</th>
           <th class="px-4 py-3 font-medium text-right hidden sm:table-cell">Facturado total</th>
-          <th class="px-4 py-3 font-medium text-right hidden sm:table-cell">Tareas abiertas</th>
         </tr>
       </thead>
       <tbody>
@@ -138,7 +134,6 @@
             </td>
             <td class="px-4 py-3 text-right tabular-nums"><%= fmt.formatARS(c.mensual) %></td>
             <td class="px-4 py-3 text-right tabular-nums font-medium hidden sm:table-cell"><%= fmt.formatARS(c.total_facturado) %></td>
-            <td class="px-4 py-3 text-right tabular-nums hidden sm:table-cell"><%= c.tareas_abiertas %></td>
           </tr>
         <% }); %>
       </tbody>

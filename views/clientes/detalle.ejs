@@ -1,5 +1,4 @@
 <%
-  function etiquetaEstadoT(e){ return { pendiente:'Pendiente', en_progreso:'En progreso', completada:'Completada' }[e] || e; }
   // Select "Pasar a otro cliente" (auto-submit)
   function pasarSelect(recurso, tid){
     var opts = clientesLista
@@ -113,56 +112,40 @@
       <div class="text-3xl font-bold text-slate-800 mt-1"><%= fmt.formatARS(mensualTotal) %></div>
     </div>
     <div class="bg-white rounded-xl shadow-card p-5">
-      <div class="text-xs text-slate-500 uppercase tracking-wide">Tareas activas</div>
-      <div class="text-3xl font-bold text-slate-800 mt-1"><%= tareasActivas %></div>
+      <div class="text-xs text-slate-500 uppercase tracking-wide">Pendiente de cobro</div>
+      <% if (!pendienteCobro.total) { %>
+        <div class="text-2xl font-bold text-green-600 mt-1">Al día</div>
+      <% } else { %>
+        <div class="text-3xl font-bold text-amber-600 mt-1"><%= fmt.formatARS(pendienteCobro.monto) %></div>
+        <div class="text-xs text-slate-400"><%= pendienteCobro.total %> trabajo<%= pendienteCobro.total === 1 ? '' : 's' %> sin cobrar del todo</div>
+      <% } %>
     </div>
-    <% if (cliente.redes) { %>
+    <% if (proximoVencimiento) {
+      var pvDias = Math.round((Date.parse(hoyISO) - Date.parse(proximoVencimiento.fecha)) / 86400000);
+    %>
       <div class="bg-white rounded-xl shadow-card p-5">
-        <div class="text-xs text-slate-500 uppercase tracking-wide">Contenido</div>
-        <% if (!cliente.redes_sheet_url) { %>
-          <div class="text-sm text-slate-400 mt-2">Sin Sheet cargado</div>
-        <% } else if (!avanceContenido || !avanceContenido.ok) { %>
-          <div class="text-sm text-slate-400 mt-2">No se pudo leer el Sheet</div>
-        <% } else { %>
-          <%
-            var semAct = avanceContenido.posteos.semanas.find(function(s){ return s.n === avanceContenido.posteos.semana_actual; });
-            var falta = semAct ? Math.max(0, semAct.meta - semAct.cantidad) : 0;
-          %>
-          <% if (!falta) { %>
-            <div class="text-2xl font-bold text-green-600 mt-1">Al día</div>
-          <% } else { %>
-            <div class="text-3xl font-bold text-amber-500 mt-1"><%= falta %></div>
-            <div class="text-xs text-slate-400">pendiente<%= falta === 1 ? '' : 's' %> esta semana</div>
-          <% } %>
-        <% } %>
-        <a href="/contenido/<%= cliente.id %>" class="text-xs text-brand-600 hover:underline mt-2 inline-block">Ver Contenido →</a>
+        <div class="text-xs text-slate-500 uppercase tracking-wide">Próximo vencimiento</div>
+        <div class="text-lg font-bold <%= pvDias > 0 ? 'text-red-600' : 'text-slate-800' %> mt-1 truncate"><%= proximoVencimiento.nombre %></div>
+        <div class="text-xs text-slate-400"><%= pvDias > 0 ? 'Vencido el ' : '' %><%= fmt.formatFecha(proximoVencimiento.fecha) %></div>
       </div>
     <% } %>
   </div>
 
-  <!-- Tareas del mes -->
-  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
-    <h2 class="font-semibold text-slate-800 mb-3">Checklist de tareas del mes</h2>
-    <% if (!tareasMes.length) { %>
-      <p class="text-sm text-slate-500">No hay tareas de este cliente con vencimiento este mes.</p>
-    <% } %>
-    <ul class="space-y-2">
-      <% tareasMes.forEach(function(t){ %>
-        <li class="flex items-center gap-3">
-          <form method="POST" action="/tareas/<%= t.id %>/estado" class="flex items-center">
-            <input type="hidden" name="estado" value="<%= t.estado === 'completada' ? 'pendiente' : 'completada' %>" />
-            <button type="submit" class="w-5 h-5 rounded border <%= t.estado === 'completada' ? 'bg-green-600 border-green-600 text-white' : 'border-slate-300' %> flex items-center justify-center text-xs">
-              <%= t.estado === 'completada' ? '✓' : '' %>
-            </button>
-          </form>
-          <a href="/tareas/<%= t.id %>" class="text-sm <%= t.estado === 'completada' ? 'line-through text-slate-400' : 'text-slate-700' %> hover:text-brand-600">
-            <%= t.nombre %>
-          </a>
-          <span class="text-xs text-slate-400">· vence <%= fmt.formatFecha(t.fecha_cierre) %> · <%= etiquetaEstadoT(t.estado) %></span>
-        </li>
-      <% }); %>
-    </ul>
-  </div>
+  <% if (pendienteCobro.total) { %>
+    <!-- Qué falta cobrar -->
+    <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+      <h2 class="font-semibold text-slate-800 mb-3">Qué falta cobrar</h2>
+      <ul class="divide-y divide-slate-100">
+        <% pendienteCobro.filas.forEach(function(u){ %>
+          <li class="flex items-center justify-between gap-3 py-2">
+            <span class="text-sm text-slate-700">· <%= u.nombre %> <span class="text-slate-400">(<%= fmt.formatFecha(u.fecha) %>)</span></span>
+            <span class="text-sm font-medium text-amber-700 shrink-0"><%= fmt.formatARS(u.restante) %></span>
+          </li>
+        <% }); %>
+      </ul>
+      <button type="button" onclick="irAServicios('unicos')" class="text-xs text-brand-600 hover:underline mt-2">Ver en Servicios →</button>
+    </div>
+  <% } %>
 </div>
 
 <!-- Panel: Servicios -->
@@ -650,6 +633,10 @@
         if (el) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
       }
     }
+    window.irAServicios = function (scrollId) {
+      activar('servicios', scrollId);
+      history.replaceState(null, '', '#servicios');
+    };
     tabs.forEach(function (b) {
       b.addEventListener('click', function () {
         activar(b.dataset.tab);
