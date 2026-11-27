@@ -180,6 +180,7 @@
             tag: '<path d="M11.5 4h5A1.5 1.5 0 0 1 18 5.5v5a1.5 1.5 0 0 1-.44 1.06l-8 8a1.5 1.5 0 0 1-2.12 0l-4-4a1.5 1.5 0 0 1 0-2.12l8-8A1.5 1.5 0 0 1 11.5 4Z"/><circle cx="14.5" cy="8.5" r="1.1"/>',
             wallet: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M3.5 10h17"/><circle cx="16.5" cy="14" r="1"/>',
             folder: '<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H10l1.6 2H18.5A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5Z"/>',
+            plus: '<path d="M12 5v14M5 12h14"/>',
           };
           return '<svg ' + attrs + '>' + (paths[name] || '') + '</svg>';
         }
@@ -199,6 +200,15 @@
         ];
         function _act(h) { return currentPath.indexOf(h) === 0; }
       %>
+      <div class="px-3 mb-1 relative">
+        <button type="button" id="quick-add-btn" class="btn w-full flex items-center justify-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl py-2.5">
+          <%- icono('plus', 15) %> Agregar
+        </button>
+        <div id="quick-add-menu" hidden class="absolute left-0 right-0 mt-1.5 bg-white rounded-xl shadow-card-hover border border-slate-100 overflow-hidden z-40 text-sm text-slate-700">
+          <a href="/gastos/nuevo" class="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50"><%- icono('tag', 16) %> Gasto</a>
+          <a href="/clientes/nuevo" class="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50 border-t border-slate-100"><%- icono('users', 16) %> Cliente</a>
+        </div>
+      </div>
       <nav class="flex-1 py-2 space-y-0.5 px-3 overflow-y-auto">
         <% navGrupos.forEach(function(g){ %>
           <% if (g.href) { %>
@@ -229,6 +239,13 @@
           <img src="/public/LOGO.png" alt="Flaks" class="brand-mark w-7 h-7 rounded-lg" /> Flaks
         </span>
         <span class="text-xs text-slate-300 flex items-center gap-3">
+          <span class="relative">
+            <button type="button" id="quick-add-btn-m" class="flex items-center justify-center w-6 h-6 rounded-full bg-brand-600 text-white leading-none" aria-label="Agregar"><%- icono('plus', 14) %></button>
+            <div id="quick-add-menu-m" hidden class="absolute right-0 top-full mt-2 w-36 bg-white rounded-xl shadow-card-hover border border-slate-100 overflow-hidden z-40 text-sm text-slate-700 normal-case">
+              <a href="/gastos/nuevo" class="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50"><%- icono('tag', 16) %> Gasto</a>
+              <a href="/clientes/nuevo" class="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50 border-t border-slate-100"><%- icono('users', 16) %> Cliente</a>
+            </div>
+          </span>
           <a href="/notificaciones" class="relative leading-none" aria-label="Notificaciones"><%- icono('bell') %><% if (notifCount > 0) { %><span class="absolute -top-1.5 -right-2 bg-red-500 text-white text-[9px] font-bold rounded-full min-w-[15px] h-[15px] px-1 flex items-center justify-center"><%= notifCount > 9 ? '9+' : notifCount %></span><% } %></a>
           <%= currentUser ? currentUser.nombre : '' %>
           <form method="POST" action="/logout"><button class="text-brand-300">Salir</button></form>
@@ -292,6 +309,33 @@
       })();
     </script>
   <% } %>
+
+  <!-- Menú de "Agregar" rápido (sidebar desktop + header mobile) -->
+  <script>
+    (function () {
+      var pares = [
+        [document.getElementById('quick-add-btn'), document.getElementById('quick-add-menu')],
+        [document.getElementById('quick-add-btn-m'), document.getElementById('quick-add-menu-m')],
+      ];
+      pares.forEach(function (p) {
+        var btn = p[0], menu = p[1];
+        if (!btn || !menu) return;
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          menu.hidden = !menu.hidden;
+        });
+      });
+      document.addEventListener('click', function (e) {
+        pares.forEach(function (p) {
+          var btn = p[0], menu = p[1];
+          if (menu && !menu.hidden && e.target !== btn && !menu.contains(e.target)) menu.hidden = true;
+        });
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') pares.forEach(function (p) { if (p[1]) p[1].hidden = true; });
+      });
+    })();
+  </script>
 
   <!-- Popup de vencimientos importantes sin leer -->
   <% if (typeof vencimientosPopup !== 'undefined' && vencimientosPopup.length) { %>
