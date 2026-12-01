@@ -7,7 +7,7 @@ const multer = require('multer');
 const db = require('../db');
 const audit = require('../lib/audit');
 const { STORAGE_DIR, UPLOADS_DIR } = require('../lib/paths');
-const { registrarCambioMonto } = require('../lib/billing');
+const { registrarCambioMonto, historialRecurrente } = require('../lib/billing');
 const { revisar: revisarVencimientos } = require('../lib/vencimientos');
 
 const router = express.Router();
@@ -167,12 +167,17 @@ router.get('/:id', (req, res) => {
   `).all(cliente.id).map((r) => {
     const pagos = db.prepare('SELECT * FROM pagos_recurrentes WHERE recurrente_id = ? AND periodo = ? ORDER BY fecha_pago').all(r.id, mesPrefijo);
     const pagado = pagos.reduce((a, p) => a + Number(p.monto || 0), 0);
+    const historial = historialRecurrente(r, 6);
     return {
       ...r,
       pagos,
       pagado,
       restante: Math.max(0, r.monto_mensual - pagado),
       pago_fecha: pagos.length ? pagos[pagos.length - 1].fecha_pago : null,
+      historial: historial.filas,
+      proximoAdeudado: historial.masAntiguoPendiente,
+      mesesAtrasados: historial.mesesAtrasados,
+      inconsistente: historial.inconsistente,
     };
   });
   const unicos = db.prepare('SELECT * FROM trabajos_unicos WHERE cliente_id = ? ORDER BY fecha DESC').all(cliente.id).map((u) => {
