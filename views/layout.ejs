@@ -191,6 +191,7 @@
             wallet: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M3.5 10h17"/><circle cx="16.5" cy="14" r="1"/>',
             folder: '<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H10l1.6 2H18.5A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5Z"/>',
             plus: '<path d="M12 5v14M5 12h14"/>',
+            layers: '<path d="M12 3 3 8l9 5 9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/>',
           };
           return '<svg ' + attrs + '>' + (paths[name] || '') + '</svg>';
         }
@@ -199,14 +200,15 @@
         const navGrupos = [
           { href: '/inicio', label: 'Inicio', icon: 'home', hijos: [] },
           { href: '/clientes', label: 'Clientes', icon: 'users', hijos: [] },
+          { href: '/servicios', label: 'Servicios', icon: 'layers', hijos: [] },
           { href: '/facturacion', label: 'Facturación', icon: 'receipt', hijos: [] },
           { href: '/gastos', label: 'Gastos', icon: 'tag', hijos: [] },
           { href: '/caja', label: 'Caja', icon: 'wallet', hijos: [] },
         ];
         // lista plana para la barra inferior (mobile)
         const navFlat = [
-          ['/inicio', 'Inicio', 'home'], ['/clientes', 'Clientes', 'users'], ['/facturacion', 'Facturación', 'receipt'],
-          ['/gastos', 'Gastos', 'tag'], ['/caja', 'Caja', 'wallet'],
+          ['/inicio', 'Inicio', 'home'], ['/clientes', 'Clientes', 'users'], ['/servicios', 'Servicios', 'layers'],
+          ['/facturacion', 'Facturación', 'receipt'], ['/gastos', 'Gastos', 'tag'], ['/caja', 'Caja', 'wallet'],
         ];
         function _act(h) { return currentPath.indexOf(h) === 0; }
       %>

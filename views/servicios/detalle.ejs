@@ -1,0 +1,68 @@
+<%
+  const TABS = ['Resumen', 'Comercial', 'Operativa', 'Rentabilidad', 'Estrategia de venta', 'Responsables', 'Implementación', 'Historial'];
+%>
+
+<div class="flex items-center justify-between mb-1 gap-3">
+  <div>
+    <div class="text-xs text-slate-400 font-mono">#<%= String(servicio.numero_catalogo).padStart(2, '0') %></div>
+    <h1 class="text-2xl font-bold text-slate-800 tracking-tight"><%= servicio.nombre %></h1>
+  </div>
+  <div class="flex items-center gap-2 shrink-0">
+    <a href="/servicios/<%= servicio.id %>/editar" class="btn bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg px-3 py-2 shadow-card">Editar</a>
+    <form method="POST" action="/servicios/<%= servicio.id %>/archivar">
+      <input type="hidden" name="valor" value="<%= servicio.archivado ? '0' : '1' %>" />
+      <button class="btn bg-white border border-slate-200 hover:bg-slate-50 text-slate-500 text-sm font-medium rounded-lg px-3 py-2 shadow-card"><%= servicio.archivado ? 'Reactivar' : 'Archivar' %></button>
+    </form>
+  </div>
+</div>
+<a href="/servicios" class="text-sm text-brand-600 hover:underline">&larr; Volver al catálogo</a>
+
+<!-- Pestañas (la ficha completa de las 8 secciones llega en la Fase 4) -->
+<div class="flex gap-4 border-b border-slate-200 mt-5 mb-5 overflow-x-auto">
+  <% TABS.forEach(function(t, i){ %>
+    <span class="text-sm font-medium pb-2 whitespace-nowrap <%= i === 0 ? 'text-brand-600 border-b-2 border-brand-600' : 'text-slate-400' %>"><%= t %></span>
+  <% }); %>
+</div>
+
+<div class="bg-white rounded-xl shadow-card p-5 space-y-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <div class="text-xs text-slate-400 mb-1">Categoría</div>
+      <div class="text-sm text-slate-700"><%= servicio.categoria || 'Sin definir' %></div>
+    </div>
+    <div>
+      <div class="text-xs text-slate-400 mb-1">Precio de referencia</div>
+      <div class="text-sm text-slate-700 font-medium"><%= servicio.precio_referencia || 'Pendiente' %></div>
+    </div>
+    <div>
+      <div class="text-xs text-slate-400 mb-1">Modalidad</div>
+      <div class="text-sm text-slate-700"><%= MODALIDAD_LABEL[servicio.modalidad_cobro] %></div>
+    </div>
+    <div>
+      <div class="text-xs text-slate-400 mb-1">Responsable principal</div>
+      <div class="text-sm text-slate-700"><%= servicio.responsable_principal || 'Sin definir' %></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="text-xs text-slate-400 mb-1">Propuesta de valor</div>
+    <div class="text-sm text-slate-700"><%= servicio.propuesta_valor || 'Todavía no está redactada.' %></div>
+  </div>
+  <div>
+    <div class="text-xs text-slate-400 mb-1">Frase comercial</div>
+    <div class="text-sm text-slate-700"><%= servicio.frase_comercial || 'Todavía no está redactada.' %></div>
+  </div>
+
+  <div class="flex items-center gap-4 text-xs text-slate-400 pt-2 border-t border-slate-100">
+    <span>Estado de definición: <b class="text-slate-600"><%= servicio.estado_definicion === 'completo' ? 'Completa' : 'Pendiente' %></b></span>
+    <span>Estado comercial: <b class="text-slate-600"><%= servicio.estado_comercial %></b></span>
+    <span>Implementación: <b class="text-slate-600"><%= servicio.estado_implementacion %></b></span>
+    <% if (avance) { %><span>Checklist: <b class="text-slate-600"><%= avance.hechas %>/<%= avance.total %></b></span><% } %>
+  </div>
+</div>
+
+<div class="mt-4 text-sm text-slate-400 bg-slate-50 border border-slate-200 rounded-xl p-4">
+  Las pestañas Comercial, Operativa, Rentabilidad, Estrategia de venta, Responsables, Implementación e Historial
+  se desarrollan en las próximas fases del módulo (planes, entregables, condiciones comerciales, calculadora de
+  rentabilidad, checklist y versionado).
+</div>
