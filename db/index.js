@@ -133,6 +133,20 @@ raw.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
     }
   }
 
+  // Módulo Servicios: columnas de enlace opcionales. Quedan en NULL en todo lo ya
+  // cargado — no se reclasifica nada histórico, se asocian a mano desde la ficha.
+  const colsRecurrentesSrv = raw.all('PRAGMA table_info(trabajos_recurrentes)').map((c) => c.name);
+  if (!colsRecurrentesSrv.includes('servicio_id')) raw.exec('ALTER TABLE trabajos_recurrentes ADD COLUMN servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL');
+  if (!colsRecurrentesSrv.includes('plan_id')) raw.exec('ALTER TABLE trabajos_recurrentes ADD COLUMN plan_id INTEGER REFERENCES servicio_planes(id) ON DELETE SET NULL');
+
+  const colsUnicosSrv = raw.all('PRAGMA table_info(trabajos_unicos)').map((c) => c.name);
+  if (!colsUnicosSrv.includes('servicio_id')) raw.exec('ALTER TABLE trabajos_unicos ADD COLUMN servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL');
+  if (!colsUnicosSrv.includes('plan_id')) raw.exec('ALTER TABLE trabajos_unicos ADD COLUMN plan_id INTEGER REFERENCES servicio_planes(id) ON DELETE SET NULL');
+
+  const colsCobrosSrv = raw.all('PRAGMA table_info(cobros)').map((c) => c.name);
+  if (!colsCobrosSrv.includes('servicio_id')) raw.exec('ALTER TABLE cobros ADD COLUMN servicio_id INTEGER REFERENCES servicios(id) ON DELETE SET NULL');
+  if (!colsCobrosSrv.includes('plan_id')) raw.exec('ALTER TABLE cobros ADD COLUMN plan_id INTEGER REFERENCES servicio_planes(id) ON DELETE SET NULL');
+
   // Una sola vez: los recurrentes ya cargados antes de esto arrancan a contar desde
   // septiembre 2026 (antes se facturaba por un Sheet aparte, ya importado como cobros
   // históricos — sin este corte, Facturación los duplicaría en los meses anteriores).

@@ -335,6 +335,209 @@ CREATE TABLE IF NOT EXISTS vencimientos (
 );
 CREATE INDEX IF NOT EXISTS idx_vencimientos_cliente ON vencimientos(cliente_id);
 
+-- ============================================================================
+-- Módulo Servicios: catálogo comercial/operativo/económico de los servicios
+-- de FLAKS. "servicios" es la tabla madre; el resto son sub-tablas 1-a-muchos
+-- que describen cada aspecto de la ficha (planes, condiciones, público, etc.)
+-- en filas estructuradas en vez de un bloque de texto único, para poder
+-- editarlas y consultarlas por separado.
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS servicios (
+  id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+  numero_catalogo        INTEGER NOT NULL UNIQUE,         -- 1..14, orden fijo del catálogo aprobado
+  nombre                 TEXT NOT NULL,
+  categoria              TEXT NOT NULL DEFAULT '',
+  descripcion_breve      TEXT NOT NULL DEFAULT '',
+  propuesta_valor        TEXT NOT NULL DEFAULT '',
+  frase_comercial        TEXT NOT NULL DEFAULT '',
+  precio_referencia      TEXT NOT NULL DEFAULT '',          -- texto libre: "Desde $275.000" | "$75.000" | "Pendiente"
+  modalidad_cobro        TEXT NOT NULL DEFAULT 'pendiente' CHECK (modalidad_cobro IN ('pago_unico','mensual','implementacion','pendiente')),
+  estado_definicion      TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_definicion IN ('pendiente','completo')),
+  estado_comercial       TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_comercial IN ('pendiente','activo','pausado')),
+  estado_implementacion  TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_implementacion IN ('pendiente','en_progreso','completo')),
+  version                TEXT,
+  fecha_definicion       TEXT,
+  responsable_principal  TEXT,                              -- 'German' | 'Ezequiel' | 'Ambos' | NULL (sin definir)
+  orden                  INTEGER NOT NULL DEFAULT 0,
+  archivado              INTEGER NOT NULL DEFAULT 0,
+  creado_en              TEXT NOT NULL DEFAULT (datetime('now')),
+  creado_por             TEXT,
+  actualizado_en         TEXT,
+  actualizado_por        TEXT
+);
+
+-- Planes comerciales de un servicio (ej. "Landing base" / "Landing + FlaksBot").
+CREATE TABLE IF NOT EXISTS servicio_planes (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id  INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  nombre       TEXT NOT NULL,
+  precio       REAL,
+  modalidad_cobro TEXT NOT NULL DEFAULT 'pendiente' CHECK (modalidad_cobro IN ('pago_unico','mensual','implementacion','pendiente')),
+  incremento   REAL,                                        -- diferencia de precio vs. el plan base del mismo servicio
+  descripcion  TEXT NOT NULL DEFAULT '',
+  orden        INTEGER NOT NULL DEFAULT 0,
+  creado_en    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Entregables incluidos en un plan (lista numerada).
+CREATE TABLE IF NOT EXISTS servicio_entregables (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  plan_id INTEGER NOT NULL REFERENCES servicio_planes(id) ON DELETE CASCADE,
+  texto   TEXT NOT NULL,
+  orden   INTEGER NOT NULL DEFAULT 0
+);
+
+-- Condiciones comerciales como pares etiqueta/valor (varían mucho entre
+-- servicios: anticipo, plazo, correcciones incluidas, hosting, dominio, etc.)
+-- — por eso son filas flexibles y no columnas fijas de "servicios".
+CREATE TABLE IF NOT EXISTS servicio_condiciones (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  etiqueta    TEXT NOT NULL,
+  valor       TEXT NOT NULL DEFAULT '',
+  orden       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Público objetivo: prioritario / secundario / excluido.
+CREATE TABLE IF NOT EXISTS servicio_publico (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  tipo        TEXT NOT NULL DEFAULT 'prioritario' CHECK (tipo IN ('prioritario','secundario','excluido')),
+  texto       TEXT NOT NULL,
+  orden       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Herramientas/software usados para producir el servicio. gasto_id es
+-- opcional: si la herramienta ya está cargada como gasto recurrente, se
+-- enlaza en vez de registrar la suscripción dos veces.
+CREATE TABLE IF NOT EXISTS servicio_herramientas (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  nombre      TEXT NOT NULL,
+  categoria   TEXT NOT NULL DEFAULT '',
+  gasto_id    INTEGER REFERENCES gastos(id) ON DELETE SET NULL,
+  orden       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Costos estimados de producción: reales, imputados (distribuidos sobre una
+-- capacidad hipotética) o amortizaciones (ej. desarrollo de FlaksBot
+-- repartido entre clientes). plan_id NULL = costo del servicio en general.
+CREATE TABLE IF NOT EXISTS servicio_costos (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  plan_id     INTEGER REFERENCES servicio_planes(id) ON DELETE CASCADE,
+  concepto    TEXT NOT NULL,
+  monto       REAL NOT NULL DEFAULT 0,
+  tipo        TEXT NOT NULL DEFAULT 'imputado' CHECK (tipo IN ('real','imputado','amortizacion')),
+  nota        TEXT NOT NULL DEFAULT '',
+  orden       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Horas de producción por actividad y por socio (para calcular costo de
+-- trabajo y rentabilidad). plan_id NULL = aplica al servicio en general
+-- (ej. el "1 hora/mes" de SEO y mantenimiento, que no es un "plan" sino un
+-- servicio recurrente aparte).
+CREATE TABLE IF NOT EXISTS servicio_horas (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id     INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  plan_id         INTEGER REFERENCES servicio_planes(id) ON DELETE CASCADE,
+  actividad       TEXT NOT NULL,
+  horas_german    REAL NOT NULL DEFAULT 0,
+  horas_ezequiel  REAL NOT NULL DEFAULT 0,
+  orden           INTEGER NOT NULL DEFAULT 0
+);
+
+-- Responsabilidades internas por área (venta, producción, ambos, etc.).
+CREATE TABLE IF NOT EXISTS servicio_responsables (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  persona     TEXT NOT NULL,                                -- 'German' | 'Ezequiel' | 'Ambos'
+  area        TEXT NOT NULL DEFAULT '',
+  orden       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Estrategia comercial: canales principales/complementarios/a evaluar.
+CREATE TABLE IF NOT EXISTS servicio_estrategia (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  canal       TEXT NOT NULL,
+  tipo        TEXT NOT NULL DEFAULT 'principal' CHECK (tipo IN ('principal','complementario','evaluar')),
+  nota        TEXT NOT NULL DEFAULT '',
+  orden       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Objetivos comerciales del servicio (ej. "dos ventas nuevas mensuales").
+CREATE TABLE IF NOT EXISTS servicio_objetivos (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  texto       TEXT NOT NULL,
+  meta_valor  REAL,
+  meta_unidad TEXT,
+  periodo     TEXT,
+  orden       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Checklist de implementación propio de Servicios (no es el módulo general
+-- de tareas, que ya no existe: ver commit d93650f). Acotado a los campos
+-- que pide la ficha: sin asignación múltiple ni notificaciones cruzadas.
+CREATE TABLE IF NOT EXISTS servicio_tareas (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id         INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  titulo              TEXT NOT NULL,
+  descripcion         TEXT NOT NULL DEFAULT '',
+  responsable_id      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  prioridad           TEXT NOT NULL DEFAULT 'media' CHECK (prioridad IN ('baja','media','alta')),
+  estado              TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','en_proceso','en_revision','completada','bloqueada')),
+  fecha_creacion      TEXT NOT NULL DEFAULT (datetime('now')),
+  fecha_limite        TEXT,
+  fecha_finalizacion  TEXT,
+  observaciones       TEXT NOT NULL DEFAULT '',
+  orden               INTEGER NOT NULL DEFAULT 0
+);
+
+-- Historial de cambios campo a campo (quién, cuándo, valor anterior/nuevo),
+-- más granular que audit_log porque acá se consulta por campo específico de
+-- la ficha. No reemplaza audit_log: lo complementa para este módulo.
+CREATE TABLE IF NOT EXISTS servicio_versiones (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio_id    INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  tabla          TEXT NOT NULL,                              -- tabla/sección modificada (ej. 'servicios', 'servicio_planes')
+  campo          TEXT NOT NULL,
+  valor_anterior TEXT,
+  valor_nuevo    TEXT,
+  usuario        TEXT,
+  fecha          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Asociación de un gasto ya cargado a uno o varios servicios, con un % de
+-- distribución. El gasto real existe una sola vez en "gastos"; esto solo
+-- sirve para imputar su costo a la rentabilidad de cada servicio.
+CREATE TABLE IF NOT EXISTS gasto_servicio_asignaciones (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  gasto_id    INTEGER NOT NULL REFERENCES gastos(id) ON DELETE CASCADE,
+  servicio_id INTEGER NOT NULL REFERENCES servicios(id) ON DELETE CASCADE,
+  porcentaje  REAL NOT NULL DEFAULT 100,
+  nota        TEXT NOT NULL DEFAULT '',
+  creado_en   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_servicios_orden ON servicios(orden);
+CREATE INDEX IF NOT EXISTS idx_servicio_planes_servicio ON servicio_planes(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_entregables_plan ON servicio_entregables(plan_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_condiciones_servicio ON servicio_condiciones(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_publico_servicio ON servicio_publico(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_herramientas_servicio ON servicio_herramientas(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_costos_servicio ON servicio_costos(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_horas_servicio ON servicio_horas(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_responsables_servicio ON servicio_responsables(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_estrategia_servicio ON servicio_estrategia(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_objetivos_servicio ON servicio_objetivos(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_servicio_tareas_servicio ON servicio_tareas(servicio_id, estado);
+CREATE INDEX IF NOT EXISTS idx_servicio_versiones_servicio ON servicio_versiones(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_gasto_servicio_gasto ON gasto_servicio_asignaciones(gasto_id);
+CREATE INDEX IF NOT EXISTS idx_gasto_servicio_servicio ON gasto_servicio_asignaciones(servicio_id);
+
 CREATE INDEX IF NOT EXISTS idx_tareas_cliente ON tareas(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_tareas_estado ON tareas(estado);
 CREATE INDEX IF NOT EXISTS idx_tarea_partes ON tarea_partes(tarea_id);
