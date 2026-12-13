@@ -9,6 +9,13 @@
       completada: 'bg-green-100 text-green-700', bloqueada: 'bg-red-100 text-red-700',
     }[e] || 'bg-slate-100 text-slate-600';
   }
+  function avatarPersona(p){
+    return {
+      German: { bg: 'bg-brand-600', label: 'G' },
+      Ezequiel: { bg: 'bg-accent-700', label: 'E' },
+      Ambos: { bg: 'bg-slate-400', label: 'A' },
+    }[p] || { bg: 'bg-slate-300', label: p ? p[0] : '?' };
+  }
   const TABS = [
     ['resumen', 'Resumen'], ['comercial', 'Comercial'], ['operativa', 'Operativa'], ['rentabilidad', 'Rentabilidad'],
     ['estrategia', 'Estrategia de venta'], ['responsables', 'Responsables'], ['implementacion', 'Implementación'], ['historial', 'Historial'],
@@ -21,10 +28,10 @@
     <h1 class="text-2xl font-bold text-slate-800 tracking-tight"><%= servicio.nombre %></h1>
   </div>
   <div class="flex items-center gap-2 shrink-0">
-    <a href="/servicios/<%= servicio.id %>/editar" class="btn bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg px-3 py-2 shadow-card">Editar</a>
+    <a href="/servicios/<%= servicio.id %>/editar" class="btn bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium rounded-lg px-3 py-2 shadow-card">Editar</a>
     <form method="POST" action="/servicios/<%= servicio.id %>/archivar">
       <input type="hidden" name="valor" value="<%= servicio.archivado ? '0' : '1' %>" />
-      <button class="btn bg-white border border-slate-200 hover:bg-slate-50 text-slate-500 text-sm font-medium rounded-lg px-3 py-2 shadow-card"><%= servicio.archivado ? 'Reactivar' : 'Archivar' %></button>
+      <button class="btn bg-white hover:bg-slate-50 text-slate-500 text-sm font-medium rounded-lg px-3 py-2 shadow-card"><%= servicio.archivado ? 'Reactivar' : 'Archivar' %></button>
     </form>
   </div>
 </div>
@@ -86,7 +93,7 @@
     <% if (!planesFicha.length) { %><p class="text-sm text-slate-400 mb-3">Todavía no hay planes definidos.</p><% } %>
     <div class="space-y-3 mb-4">
       <% planesFicha.forEach(function(p){ %>
-        <div class="border border-slate-200 rounded-lg p-3">
+        <div class="bg-slate-50 rounded-xl p-4">
           <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
             <div class="font-medium text-slate-800"><%= p.nombre %></div>
             <div class="text-sm font-semibold text-slate-800"><%= p.precio ? fmt.formatARS(p.precio) : 'Pendiente' %> <span class="text-xs text-slate-400 font-normal">· <%= MODALIDAD_LABEL[p.modalidad_cobro] %></span></div>
@@ -436,22 +443,32 @@
 
 <!-- Responsables -->
 <div data-panel="responsables" hidden>
-  <div class="bg-white rounded-xl shadow-card p-5">
-    <h3 class="font-display font-bold text-slate-800 mb-3">Responsabilidades internas</h3>
-    <% ['German', 'Ezequiel', 'Ambos'].forEach(function(persona){ %>
-      <div class="mb-3">
-        <div class="text-xs font-medium text-slate-500 mb-1"><%= persona %></div>
-        <div class="space-y-1">
-          <% responsables.filter(function(r){ return r.persona === persona; }).forEach(function(r){ %>
-            <div class="flex items-center justify-between text-sm bg-slate-50 rounded px-2.5 py-1.5">
-              <span><%= r.area %></span>
-              <form method="POST" action="/servicios/<%= servicio.id %>/responsables/<%= r.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+  <div class="bg-white rounded-xl shadow-card p-5 space-y-5">
+    <h3 class="font-display font-bold text-slate-800">Responsabilidades internas</h3>
+    <% ['German', 'Ezequiel', 'Ambos'].forEach(function(persona){
+         var items = responsables.filter(function(r){ return r.persona === persona; });
+         var av = avatarPersona(persona);
+    %>
+      <div class="flex items-start gap-3">
+        <div class="shrink-0 w-9 h-9 rounded-full <%= av.bg %> text-white text-sm font-semibold flex items-center justify-center"><%= av.label %></div>
+        <div class="flex-1 min-w-0 pt-1.5">
+          <div class="text-sm font-medium text-slate-700 mb-1.5"><%= persona %></div>
+          <% if (!items.length) { %>
+            <p class="text-xs text-slate-400">Todavía no tiene áreas asignadas.</p>
+          <% } else { %>
+            <div class="flex flex-wrap gap-1.5">
+              <% items.forEach(function(r){ %>
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-600 rounded-full pl-3 pr-1.5 py-1">
+                  <%= r.area %>
+                  <form method="POST" action="/servicios/<%= servicio.id %>/responsables/<%= r.id %>/eliminar" class="inline-flex leading-none"><button class="text-slate-400 hover:text-red-500 leading-none">✕</button></form>
+                </span>
+              <% }); %>
             </div>
-          <% }); %>
+          <% } %>
         </div>
       </div>
     <% }); %>
-    <form method="POST" action="/servicios/<%= servicio.id %>/responsables" class="flex gap-2">
+    <form method="POST" action="/servicios/<%= servicio.id %>/responsables" class="flex gap-2 pt-3 border-t border-slate-100">
       <select name="persona" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
         <% RESPONSABLES.forEach(function(r){ %><option value="<%= r %>"><%= r %></option><% }); %>
       </select>
