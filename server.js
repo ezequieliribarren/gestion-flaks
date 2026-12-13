@@ -106,11 +106,13 @@ setInterval(() => { try { revisarVencimientos(); } catch (e) { /* noop */ } }, 6
 
 // Helpers disponibles en todas las vistas.
 const { contarNoLeidas } = require('./lib/participacion');
+const { avatarPersona } = require('./lib/avatares');
 app.use((req, res, next) => {
   revisarVencimientosThrottled();
   res.locals.currentUser = req.session.user || null;
   res.locals.currentPath = req.path;
   res.locals.fmt = fmt;
+  res.locals.avatarPersona = avatarPersona;
   res.locals.flash = req.session.flash || null;
   res.locals.notifCount = req.session.user ? contarNoLeidas(req.session.user.id) : 0;
   // Popup de vencimientos importantes sin leer, para que no dependan de que alguien

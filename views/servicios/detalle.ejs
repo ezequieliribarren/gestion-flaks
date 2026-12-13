@@ -1,5 +1,6 @@
 <%
   function pct(n){ return (n * 100).toFixed(2).replace('.', ',') + '%'; }
+  function fmtHoras(n){ return (Math.round(n * 100) / 100).toString().replace('.', ','); }
   function badgeDef(e){ return { completo: 'bg-green-100 text-green-700', pendiente: 'bg-amber-100 text-amber-700' }[e] || 'bg-slate-100 text-slate-600'; }
   function badgeComercial(e){ return { activo: 'bg-green-100 text-green-700', pausado: 'bg-slate-200 text-slate-500', pendiente: 'bg-amber-100 text-amber-700' }[e] || 'bg-slate-100 text-slate-600'; }
   function badgeImpl(e){ return { completo: 'bg-green-100 text-green-700', en_progreso: 'bg-blue-100 text-blue-700', pendiente: 'bg-slate-100 text-slate-500' }[e] || 'bg-slate-100 text-slate-600'; }
@@ -9,12 +10,16 @@
       completada: 'bg-green-100 text-green-700', bloqueada: 'bg-red-100 text-red-700',
     }[e] || 'bg-slate-100 text-slate-600';
   }
-  function avatarPersona(p){
-    return {
-      German: { bg: 'bg-brand-600', label: 'G' },
-      Ezequiel: { bg: 'bg-accent-700', label: 'E' },
-      Ambos: { bg: 'bg-slate-400', label: 'A' },
-    }[p] || { bg: 'bg-slate-300', label: p ? p[0] : '?' };
+  // avatarPersona(persona) viene de res.locals (lib/avatares.js): foto real para
+  // German/Ezequiel, círculo con inicial para el resto (p.ej. "Ambos").
+  function avatarHtml(persona, size){
+    var s = size || 9;
+    var txt = s <= 6 ? 'text-[10px]' : 'text-sm';
+    var av = avatarPersona(persona);
+    if (av.tipo === 'foto') {
+      return '<img src="' + av.src + '" alt="' + persona + '" class="shrink-0 w-' + s + ' h-' + s + ' rounded-full object-cover" />';
+    }
+    return '<div class="shrink-0 w-' + s + ' h-' + s + ' rounded-full ' + av.bg + ' text-white ' + txt + ' font-semibold flex items-center justify-center">' + av.label + '</div>';
   }
   const TABS = [
     ['resumen', 'Resumen'], ['comercial', 'Comercial'], ['operativa', 'Operativa'], ['rentabilidad', 'Rentabilidad'],
@@ -50,7 +55,14 @@
       <div><div class="text-xs text-slate-400 mb-1">Categoría</div><div class="text-sm text-slate-700"><%= servicio.categoria || 'Sin definir' %></div></div>
       <div><div class="text-xs text-slate-400 mb-1">Precio de referencia</div><div class="text-sm text-slate-700 font-medium"><%= servicio.precio_referencia || 'Pendiente' %></div></div>
       <div><div class="text-xs text-slate-400 mb-1">Modalidad</div><div class="text-sm text-slate-700"><%= MODALIDAD_LABEL[servicio.modalidad_cobro] %></div></div>
-      <div><div class="text-xs text-slate-400 mb-1">Responsable principal</div><div class="text-sm text-slate-700"><%= servicio.responsable_principal || 'Sin definir' %></div></div>
+      <div>
+        <div class="text-xs text-slate-400 mb-1">Responsable principal</div>
+        <% if (servicio.responsable_principal) { %>
+          <div class="flex items-center gap-2"><%- avatarHtml(servicio.responsable_principal, 6) %><span class="text-sm text-slate-700"><%= servicio.responsable_principal %></span></div>
+        <% } else { %>
+          <div class="text-sm text-slate-700">Sin definir</div>
+        <% } %>
+      </div>
     </div>
     <div><div class="text-xs text-slate-400 mb-1">Propuesta de valor</div><div class="text-sm text-slate-700"><%= servicio.propuesta_valor || 'Todavía no está redactada.' %></div></div>
     <div><div class="text-xs text-slate-400 mb-1">Frase comercial</div><div class="text-sm text-slate-700"><%= servicio.frase_comercial || 'Todavía no está redactada.' %></div></div>
@@ -232,16 +244,21 @@
 </div>
 
 <!-- Operativa -->
+<% var sumCostos = costos.reduce(function(a, c){ return a + (c.monto || 0); }, 0);
+   var sumHorasG = horas.reduce(function(a, h){ return a + (h.horas_german || 0); }, 0);
+   var sumHorasE = horas.reduce(function(a, h){ return a + (h.horas_ezequiel || 0); }, 0);
+   var sumGastos = gastosAsociados.reduce(function(a, g){ return a + (g.monto_gasto * g.porcentaje / 100); }, 0);
+%>
 <div data-panel="operativa" hidden>
   <div class="bg-white rounded-xl shadow-card p-5">
     <h3 class="font-display font-bold text-slate-800 mb-3">Herramientas</h3>
     <% if (!herramientas.length) { %><p class="text-sm text-slate-400 mb-3">Sin herramientas cargadas.</p><% } %>
-    <div class="divide-y divide-slate-100 mb-3">
+    <div class="flex flex-wrap gap-1.5 mb-3">
       <% herramientas.forEach(function(h){ %>
-        <div class="flex items-center justify-between gap-3 py-2 text-sm">
-          <div><span class="font-medium text-slate-700"><%= h.nombre %></span><% if (h.categoria) { %> <span class="text-xs text-slate-400">· <%= h.categoria %></span><% } %><% if (h.gasto_id) { %> <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-700">vinculada a un gasto</span><% } %></div>
-          <form method="POST" action="/servicios/<%= servicio.id %>/herramientas/<%= h.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
-        </div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-600 rounded-full pl-3 pr-1.5 py-1">
+          <%= h.nombre %><% if (h.categoria) { %><span class="text-slate-400 font-normal">· <%= h.categoria %></span><% } %><% if (h.gasto_id) { %><span class="w-1.5 h-1.5 rounded-full bg-brand-500" title="Vinculada a un gasto"></span><% } %>
+          <form method="POST" action="/servicios/<%= servicio.id %>/herramientas/<%= h.id %>/eliminar" class="inline-flex leading-none"><button class="text-slate-400 hover:text-red-500 leading-none">✕</button></form>
+        </span>
       <% }); %>
     </div>
     <form method="POST" action="/servicios/<%= servicio.id %>/herramientas" class="flex gap-2">
@@ -253,79 +270,125 @@
 
   <div class="bg-white rounded-xl shadow-card p-5 mt-4">
     <h3 class="font-display font-bold text-slate-800 mb-1">Costos estimados de producción</h3>
-    <p class="text-xs text-slate-400 mb-3">Reales, imputados (distribuidos sobre una capacidad hipotética) o amortizaciones. Si "Plan" queda vacío, es un costo general del servicio y no entra en la calculadora por unidad vendida.</p>
-    <% if (!costos.length) { %><p class="text-sm text-slate-400 mb-3">Sin costos cargados.</p><% } %>
-    <table class="w-full text-sm mb-3">
-      <thead class="text-slate-400 text-xs text-left"><tr><th class="pb-1">Concepto</th><th class="pb-1">Plan</th><th class="pb-1">Tipo</th><th class="pb-1 text-right">Monto</th><th></th></tr></thead>
-      <tbody class="divide-y divide-slate-100">
-        <% costos.forEach(function(c){ var pl = planesFicha.find(function(p){ return p.id === c.plan_id; }); %>
-          <tr>
-            <td class="py-1.5"><%= c.concepto %><% if (c.nota) { %><div class="text-[11px] text-slate-400"><%= c.nota %></div><% } %></td>
-            <td class="py-1.5 text-xs text-slate-500"><%= pl ? pl.nombre : '—' %></td>
-            <td class="py-1.5 text-xs text-slate-500"><%= c.tipo %></td>
-            <td class="py-1.5 text-right tabular-nums"><%= fmt.formatARS(c.monto) %></td>
-            <td class="py-1.5"><form method="POST" action="/servicios/<%= servicio.id %>/costos/<%= c.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form></td>
-          </tr>
-        <% }); %>
-      </tbody>
-    </table>
-    <form method="POST" action="/servicios/<%= servicio.id %>/costos" class="grid grid-cols-4 gap-2 bg-slate-50 rounded-lg p-3">
-      <input name="concepto" placeholder="Concepto" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
-      <input name="monto" type="number" step="0.01" placeholder="Monto" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
-      <select name="tipo" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
-        <option value="imputado">Imputado</option><option value="real">Real</option><option value="amortizacion">Amortización</option>
-      </select>
-      <select name="plan_id" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm">
-        <option value="">Costo general (sin plan)</option>
-        <% planesFicha.forEach(function(p){ %><option value="<%= p.id %>"><%= p.nombre %></option><% }); %>
-      </select>
-      <input name="nota" placeholder="Nota (opcional)" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
-      <button class="col-span-4 text-sm text-brand-600 hover:underline text-left">+ Agregar costo</button>
-    </form>
+    <p class="text-xs text-slate-400 mb-3">Reales, imputados (distribuidos sobre una capacidad hipotética) o amortizaciones.</p>
+    <% if (!costos.length) { %>
+      <p class="text-sm text-slate-400">Sin costos cargados.</p>
+    <% } else { %>
+      <div class="text-sm text-slate-700 mb-1"><%= costos.length %> costo(s) cargado(s) · <span class="font-semibold"><%= fmt.formatARS(sumCostos) %></span> en total</div>
+    <% } %>
+    <button type="button" onclick="abrirModal('modal-costos')" class="text-sm text-brand-600 hover:underline font-medium">
+      <%= costos.length ? 'Ver el detalle →' : 'Agregar costos →' %>
+    </button>
+  </div>
+
+  <div id="modal-costos" hidden class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/40" onclick="cerrarModal('modal-costos')"></div>
+    <div class="relative bg-white rounded-xl shadow-card-hover w-full max-w-xl max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+        <h3 class="font-display font-bold text-slate-800">Costos estimados de producción</h3>
+        <button type="button" onclick="cerrarModal('modal-costos')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+      </div>
+      <div class="overflow-y-auto px-5 py-4 flex-1">
+        <table class="w-full text-sm mb-3">
+          <thead class="text-slate-400 text-xs text-left"><tr><th class="pb-1">Concepto</th><th class="pb-1">Plan</th><th class="pb-1">Tipo</th><th class="pb-1 text-right">Monto</th><th></th></tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            <% costos.forEach(function(c){ var pl = planesFicha.find(function(p){ return p.id === c.plan_id; }); %>
+              <tr>
+                <td class="py-1.5"><%= c.concepto %><% if (c.nota) { %><div class="text-[11px] text-slate-400"><%= c.nota %></div><% } %></td>
+                <td class="py-1.5 text-xs text-slate-500"><%= pl ? pl.nombre : '—' %></td>
+                <td class="py-1.5 text-xs text-slate-500"><%= c.tipo %></td>
+                <td class="py-1.5 text-right tabular-nums"><%= fmt.formatARS(c.monto) %></td>
+                <td class="py-1.5"><form method="POST" action="/servicios/<%= servicio.id %>/costos/<%= c.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+        <form method="POST" action="/servicios/<%= servicio.id %>/costos" class="grid grid-cols-4 gap-2 bg-slate-50 rounded-lg p-3">
+          <input name="concepto" placeholder="Concepto" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <input name="monto" type="number" step="0.01" placeholder="Monto" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <select name="tipo" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+            <option value="imputado">Imputado</option><option value="real">Real</option><option value="amortizacion">Amortización</option>
+          </select>
+          <select name="plan_id" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm">
+            <option value="">Costo general (sin plan)</option>
+            <% planesFicha.forEach(function(p){ %><option value="<%= p.id %>"><%= p.nombre %></option><% }); %>
+          </select>
+          <input name="nota" placeholder="Nota (opcional)" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <button class="col-span-4 text-sm text-brand-600 hover:underline text-left">+ Agregar costo</button>
+        </form>
+      </div>
+    </div>
   </div>
 
   <div class="bg-white rounded-xl shadow-card p-5 mt-4">
     <h3 class="font-display font-bold text-slate-800 mb-1">Horas de producción</h3>
     <p class="text-xs text-slate-400 mb-3">Por actividad y por socio. Sirve para calcular el costo de trabajo y la rentabilidad de cada plan.</p>
-    <% if (!horas.length) { %><p class="text-sm text-slate-400 mb-3">Sin horas cargadas.</p><% } %>
-    <table class="w-full text-sm mb-3">
-      <thead class="text-slate-400 text-xs text-left"><tr><th class="pb-1">Actividad</th><th class="pb-1">Plan</th><th class="pb-1 text-right">German</th><th class="pb-1 text-right">Ezequiel</th><th></th></tr></thead>
-      <tbody class="divide-y divide-slate-100">
-        <% horas.forEach(function(h){ var pl = planesFicha.find(function(p){ return p.id === h.plan_id; }); %>
-          <tr>
-            <td class="py-1.5"><%= h.actividad %></td>
-            <td class="py-1.5 text-xs text-slate-500"><%= pl ? pl.nombre : '—' %></td>
-            <td class="py-1.5 text-right tabular-nums"><%= h.horas_german %></td>
-            <td class="py-1.5 text-right tabular-nums"><%= h.horas_ezequiel %></td>
-            <td class="py-1.5"><form method="POST" action="/servicios/<%= servicio.id %>/horas/<%= h.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form></td>
-          </tr>
-        <% }); %>
-      </tbody>
-    </table>
-    <form method="POST" action="/servicios/<%= servicio.id %>/horas" class="grid grid-cols-4 gap-2 bg-slate-50 rounded-lg p-3">
-      <input name="actividad" placeholder="Actividad" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
-      <input name="horas_german" type="number" step="0.25" placeholder="Horas German" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
-      <input name="horas_ezequiel" type="number" step="0.25" placeholder="Horas Ezequiel" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
-      <select name="plan_id" class="col-span-4 rounded border border-slate-300 px-2 py-1.5 text-sm">
-        <option value="">Horas generales (sin plan)</option>
-        <% planesFicha.forEach(function(p){ %><option value="<%= p.id %>"><%= p.nombre %></option><% }); %>
-      </select>
-      <button class="col-span-4 text-sm text-brand-600 hover:underline text-left">+ Agregar horas</button>
-    </form>
+    <% if (!horas.length) { %>
+      <p class="text-sm text-slate-400">Sin horas cargadas.</p>
+    <% } else { %>
+      <div class="flex items-center gap-2 text-sm text-slate-700 mb-1 flex-wrap">
+        <span><%= horas.length %> actividad(es)</span>
+        <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-600 rounded-full px-2.5 py-1"><%- avatarHtml('German', 4) %> <%= fmtHoras(sumHorasG) %>h</span>
+        <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-600 rounded-full px-2.5 py-1"><%- avatarHtml('Ezequiel', 4) %> <%= fmtHoras(sumHorasE) %>h</span>
+      </div>
+    <% } %>
+    <button type="button" onclick="abrirModal('modal-horas')" class="text-sm text-brand-600 hover:underline font-medium">
+      <%= horas.length ? 'Ver el detalle →' : 'Agregar horas →' %>
+    </button>
+  </div>
+
+  <div id="modal-horas" hidden class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/40" onclick="cerrarModal('modal-horas')"></div>
+    <div class="relative bg-white rounded-xl shadow-card-hover w-full max-w-xl max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+        <h3 class="font-display font-bold text-slate-800">Horas de producción</h3>
+        <button type="button" onclick="cerrarModal('modal-horas')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+      </div>
+      <div class="overflow-y-auto px-5 py-4 flex-1">
+        <table class="w-full text-sm mb-3">
+          <thead class="text-slate-400 text-xs text-left"><tr><th class="pb-1">Actividad</th><th class="pb-1">Plan</th><th class="pb-1 text-right">German</th><th class="pb-1 text-right">Ezequiel</th><th></th></tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            <% horas.forEach(function(h){ var pl = planesFicha.find(function(p){ return p.id === h.plan_id; }); %>
+              <tr>
+                <td class="py-1.5"><%= h.actividad %></td>
+                <td class="py-1.5 text-xs text-slate-500"><%= pl ? pl.nombre : '—' %></td>
+                <td class="py-1.5 text-right tabular-nums"><%= h.horas_german %></td>
+                <td class="py-1.5 text-right tabular-nums"><%= h.horas_ezequiel %></td>
+                <td class="py-1.5"><form method="POST" action="/servicios/<%= servicio.id %>/horas/<%= h.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+        <form method="POST" action="/servicios/<%= servicio.id %>/horas" class="grid grid-cols-4 gap-2 bg-slate-50 rounded-lg p-3">
+          <input name="actividad" placeholder="Actividad" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <input name="horas_german" type="number" step="0.25" placeholder="Horas German" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <input name="horas_ezequiel" type="number" step="0.25" placeholder="Horas Ezequiel" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <select name="plan_id" class="col-span-4 rounded border border-slate-300 px-2 py-1.5 text-sm">
+            <option value="">Horas generales (sin plan)</option>
+            <% planesFicha.forEach(function(p){ %><option value="<%= p.id %>"><%= p.nombre %></option><% }); %>
+          </select>
+          <button class="col-span-4 text-sm text-brand-600 hover:underline text-left">+ Agregar horas</button>
+        </form>
+      </div>
+    </div>
   </div>
 
   <div class="bg-white rounded-xl shadow-card p-5 mt-4">
-    <h3 class="font-display font-bold text-slate-800 mb-3">Gastos asociados</h3>
+    <h3 class="font-display font-bold text-slate-800 mb-1">Gastos asociados</h3>
     <p class="text-xs text-slate-400 mb-3">El gasto real sigue existiendo una sola vez en Gastos — esto solo imputa su costo a este servicio, para calcular rentabilidad.</p>
-    <% if (!gastosAsociados.length) { %><p class="text-sm text-slate-400 mb-3">Sin gastos asociados.</p><% } %>
-    <div class="divide-y divide-slate-100 mb-3">
-      <% gastosAsociados.forEach(function(g){ %>
-        <div class="flex items-center justify-between gap-3 py-2 text-sm">
-          <div><span class="font-medium text-slate-700"><%= g.descripcion %></span> <span class="text-xs text-slate-400"><%= fmt.formatARS(g.monto_gasto) %> · <%= g.porcentaje %>% imputado = <%= fmt.formatARS(g.monto_gasto * g.porcentaje / 100) %></span></div>
-          <form method="POST" action="/servicios/<%= servicio.id %>/gastos/<%= g.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
-        </div>
-      <% }); %>
-    </div>
+    <% if (!gastosAsociados.length) { %>
+      <p class="text-sm text-slate-400 mb-3">Sin gastos asociados.</p>
+    <% } else { %>
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        <% gastosAsociados.forEach(function(g){ %>
+          <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-600 rounded-full pl-3 pr-1.5 py-1">
+            <%= g.descripcion %> <span class="text-slate-400 font-normal"><%= g.porcentaje %>% = <%= fmt.formatARS(g.monto_gasto * g.porcentaje / 100) %></span>
+            <form method="POST" action="/servicios/<%= servicio.id %>/gastos/<%= g.id %>/eliminar" class="inline-flex leading-none"><button class="text-slate-400 hover:text-red-500 leading-none">✕</button></form>
+          </span>
+        <% }); %>
+      </div>
+      <div class="text-xs text-slate-400 mb-3"><%= fmt.formatARS(sumGastos) %> imputado en total</div>
+    <% } %>
     <form method="POST" action="/servicios/<%= servicio.id %>/gastos" class="flex gap-2">
       <select name="gasto_id" required class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm">
         <option value="">Elegir gasto…</option>
@@ -395,23 +458,33 @@
 </div>
 
 <!-- Estrategia de venta -->
+<% function filaObjetivo(o){ %>
+  <div class="flex items-center justify-between gap-3 py-2 text-sm">
+    <div><%= o.texto %><% if (o.meta_valor) { %> <span class="text-xs text-slate-400">(<%= o.meta_valor %><%= o.meta_unidad ? ' ' + o.meta_unidad : '' %><% if (o.periodo) { %> · <%= o.periodo %><% } %>)</span><% } %></div>
+    <form method="POST" action="/servicios/<%= servicio.id %>/objetivos/<%= o.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+  </div>
+<% } %>
 <div data-panel="estrategia" hidden>
   <div class="bg-white rounded-xl shadow-card p-5">
     <h3 class="font-display font-bold text-slate-800 mb-3">Canales</h3>
-    <% ['principal', 'complementario', 'evaluar'].forEach(function(tipo){ %>
+    <% ['principal', 'complementario', 'evaluar'].forEach(function(tipo){
+         var items = estrategia.filter(function(e){ return e.tipo === tipo; });
+         if (!items.length) return;
+    %>
       <div class="mb-3">
         <div class="text-xs font-medium text-slate-500 mb-1 capitalize"><%= tipo === 'evaluar' ? 'A evaluar después' : tipo %></div>
-        <div class="space-y-1">
-          <% estrategia.filter(function(e){ return e.tipo === tipo; }).forEach(function(e){ %>
-            <div class="flex items-center justify-between text-sm bg-slate-50 rounded px-2.5 py-1.5">
-              <span><%= e.canal %><% if (e.nota) { %> <span class="text-xs text-slate-400">— <%= e.nota %></span><% } %></span>
-              <form method="POST" action="/servicios/<%= servicio.id %>/estrategia/<%= e.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
-            </div>
+        <div class="flex flex-wrap gap-1.5">
+          <% items.forEach(function(e){ %>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 text-slate-600 rounded-full pl-3 pr-1.5 py-1">
+              <%= e.canal %><% if (e.nota) { %><span class="text-slate-400 font-normal">— <%= e.nota %></span><% } %>
+              <form method="POST" action="/servicios/<%= servicio.id %>/estrategia/<%= e.id %>/eliminar" class="inline-flex leading-none"><button class="text-slate-400 hover:text-red-500 leading-none">✕</button></form>
+            </span>
           <% }); %>
         </div>
       </div>
     <% }); %>
-    <form method="POST" action="/servicios/<%= servicio.id %>/estrategia" class="flex gap-2">
+    <% if (!estrategia.length) { %><p class="text-sm text-slate-400 mb-3">Sin canales cargados.</p><% } %>
+    <form method="POST" action="/servicios/<%= servicio.id %>/estrategia" class="flex gap-2 mt-1">
       <select name="tipo" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
         <option value="principal">Principal</option><option value="complementario">Complementario</option><option value="evaluar">A evaluar</option>
       </select>
@@ -422,16 +495,17 @@
   </div>
 
   <div class="bg-white rounded-xl shadow-card p-5 mt-4">
-    <h3 class="font-display font-bold text-slate-800 mb-3">Objetivos comerciales</h3>
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-display font-bold text-slate-800">Objetivos comerciales</h3>
+      <% if (objetivos.length) { %><span class="text-xs font-medium text-slate-400"><%= objetivos.length %></span><% } %>
+    </div>
     <% if (!objetivos.length) { %><p class="text-sm text-slate-400 mb-3">Sin objetivos cargados.</p><% } %>
     <div class="divide-y divide-slate-100 mb-3">
-      <% objetivos.forEach(function(o){ %>
-        <div class="flex items-center justify-between gap-3 py-2 text-sm">
-          <div><%= o.texto %><% if (o.meta_valor) { %> <span class="text-xs text-slate-400">(<%= o.meta_valor %><%= o.meta_unidad ? ' ' + o.meta_unidad : '' %><% if (o.periodo) { %> · <%= o.periodo %><% } %>)</span><% } %></div>
-          <form method="POST" action="/servicios/<%= servicio.id %>/objetivos/<%= o.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
-        </div>
-      <% }); %>
+      <% objetivos.slice(0, 4).forEach(function(o){ filaObjetivo(o); }); %>
     </div>
+    <% if (objetivos.length > 4) { %>
+      <button type="button" onclick="abrirModal('modal-objetivos')" class="text-sm text-brand-600 hover:underline font-medium mb-3">Ver los <%= objetivos.length %> objetivos →</button>
+    <% } %>
     <form method="POST" action="/servicios/<%= servicio.id %>/objetivos" class="grid grid-cols-4 gap-2">
       <input name="texto" placeholder="Objetivo" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
       <input name="meta_valor" type="number" step="0.01" placeholder="Meta (número)" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
@@ -441,16 +515,28 @@
   </div>
 </div>
 
+<div id="modal-objetivos" hidden class="fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div class="absolute inset-0 bg-slate-900/40" onclick="cerrarModal('modal-objetivos')"></div>
+  <div class="relative bg-white rounded-xl shadow-card-hover w-full max-w-lg max-h-[85vh] flex flex-col">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+      <h3 class="font-display font-bold text-slate-800">Objetivos comerciales</h3>
+      <button type="button" onclick="cerrarModal('modal-objetivos')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+    </div>
+    <div class="overflow-y-auto px-5 py-4 flex-1 divide-y divide-slate-100">
+      <% objetivos.forEach(function(o){ filaObjetivo(o); }); %>
+    </div>
+  </div>
+</div>
+
 <!-- Responsables -->
 <div data-panel="responsables" hidden>
   <div class="bg-white rounded-xl shadow-card p-5 space-y-5">
     <h3 class="font-display font-bold text-slate-800">Responsabilidades internas</h3>
     <% ['German', 'Ezequiel', 'Ambos'].forEach(function(persona){
          var items = responsables.filter(function(r){ return r.persona === persona; });
-         var av = avatarPersona(persona);
     %>
       <div class="flex items-start gap-3">
-        <div class="shrink-0 w-9 h-9 rounded-full <%= av.bg %> text-white text-sm font-semibold flex items-center justify-center"><%= av.label %></div>
+        <%- avatarHtml(persona, 9) %>
         <div class="flex-1 min-w-0 pt-1.5">
           <div class="text-sm font-medium text-slate-700 mb-1.5"><%= persona %></div>
           <% if (!items.length) { %>
@@ -525,7 +611,7 @@
     <div class="overflow-y-auto px-5 py-4 flex-1">
       <div class="space-y-2 mb-4">
         <% tareas.forEach(function(t){ %>
-          <div class="border border-slate-200 rounded-lg p-3">
+          <div class="bg-slate-50 rounded-xl p-4">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="font-medium text-slate-800 text-sm"><%= t.titulo %></div>
               <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeTarea(t.estado) %>"><%= t.estado.replace('_', ' ') %></span>
@@ -564,17 +650,40 @@
 </div>
 
 <!-- Historial -->
+<% function filaVersion(v){ %>
+  <div class="flex items-start gap-3 py-2.5">
+    <%- avatarHtml(v.usuario, 7) %>
+    <div class="min-w-0 flex-1">
+      <div class="text-sm text-slate-700"><span class="font-medium"><%= v.tabla %></span> · <%= v.campo %>: <span class="text-red-500 line-through"><%= v.valor_anterior || '(vacío)' %></span> → <span class="text-green-700"><%= v.valor_nuevo || '(vacío)' %></span></div>
+      <div class="text-xs text-slate-400"><%= v.usuario || 'desconocido' %> · <%= fmt.formatFecha(v.fecha) %></div>
+    </div>
+  </div>
+<% } %>
 <div data-panel="historial" hidden>
   <div class="bg-white rounded-xl shadow-card p-5">
-    <h3 class="font-display font-bold text-slate-800 mb-3">Historial de cambios</h3>
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-display font-bold text-slate-800">Historial de cambios</h3>
+      <% if (versiones.length) { %><span class="text-xs font-medium text-slate-400"><%= versiones.length %></span><% } %>
+    </div>
     <% if (!versiones.length) { %><p class="text-sm text-slate-400">Todavía no hay cambios registrados en esta ficha.</p><% } %>
     <div class="divide-y divide-slate-100">
-      <% versiones.slice(0, 100).forEach(function(v){ %>
-        <div class="py-2 text-sm">
-          <div class="text-slate-700"><span class="font-medium"><%= v.tabla %></span> · <%= v.campo %>: <span class="text-red-500 line-through"><%= v.valor_anterior || '(vacío)' %></span> → <span class="text-green-700"><%= v.valor_nuevo || '(vacío)' %></span></div>
-          <div class="text-xs text-slate-400"><%= v.usuario || 'desconocido' %> · <%= fmt.formatFecha(v.fecha) %></div>
-        </div>
-      <% }); %>
+      <% versiones.slice(0, 5).forEach(function(v){ filaVersion(v); }); %>
+    </div>
+    <% if (versiones.length > 5) { %>
+      <button type="button" onclick="abrirModal('modal-historial')" class="text-sm text-brand-600 hover:underline font-medium mt-1">Ver los <%= versiones.length %> cambios →</button>
+    <% } %>
+  </div>
+</div>
+
+<div id="modal-historial" hidden class="fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div class="absolute inset-0 bg-slate-900/40" onclick="cerrarModal('modal-historial')"></div>
+  <div class="relative bg-white rounded-xl shadow-card-hover w-full max-w-lg max-h-[85vh] flex flex-col">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+      <h3 class="font-display font-bold text-slate-800">Historial de cambios</h3>
+      <button type="button" onclick="cerrarModal('modal-historial')" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+    </div>
+    <div class="overflow-y-auto px-5 py-4 flex-1 divide-y divide-slate-100">
+      <% versiones.slice(0, 200).forEach(function(v){ filaVersion(v); }); %>
     </div>
   </div>
 </div>
