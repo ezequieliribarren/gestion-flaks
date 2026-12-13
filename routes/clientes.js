@@ -9,10 +9,26 @@ const audit = require('../lib/audit');
 const { STORAGE_DIR, UPLOADS_DIR } = require('../lib/paths');
 const { registrarCambioMonto, historialRecurrente } = require('../lib/billing');
 const { revisar: revisarVencimientos } = require('../lib/vencimientos');
+const { listar: listarServicios } = require('../lib/servicios');
 
 const router = express.Router();
 
 const ESTADOS = ['activo', 'potencial', 'inactivo'];
+
+// Enlace opcional a un servicio/plan del módulo Servicios (sección 19 del prompt).
+// Viene de un único <select name="servicio_plan"> con valores "servicioId" o
+// "servicioId:planId" (ver selectorServicio en clientes/detalle.ejs), para no
+// tener que sincronizar dos <select> con JS. Valida que el plan sea de ese servicio.
+function enlaceServicio(body) {
+  const raw = body.servicio_plan;
+  if (!raw) return { servicio_id: null, plan_id: null };
+  const [sIdStr, pIdStr] = String(raw).split(':');
+  const servicioId = Number(sIdStr) || null;
+  if (!servicioId) return { servicio_id: null, plan_id: null };
+  const planId = pIdStr ? Number(pIdStr) : null;
+  const plan = planId ? db.prepare('SELECT id FROM servicio_planes WHERE id = ? AND servicio_id = ?').get(planId, servicioId) : null;
+  return { servicio_id: servicioId, plan_id: plan ? plan.id : null };
+}
 
 // --- Subida de logos de clientes ---
 const LOGOS_DIR = path.join(UPLOADS_DIR, 'logos');
@@ -200,6 +216,23 @@ router.get('/:id', (req, res) => {
   const pendienteCobro = { total: pendientesCobro.length, monto: pendientesCobro.reduce((a, u) => a + u.restante, 0), filas: pendientesCobro };
   const proximoVencimiento = vencimientos.find((v) => v.activo) || null;
 
+  // Para el selector "Servicio / plan" de recurrentes, trabajos y cobros (sección 19).
+  const serviciosConPlanes = listarServicios().map((s) => ({
+    id: s.id,
+    nombre: s.nombre,
+    planes: db.prepare('SELECT id, nombre FROM servicio_planes WHERE servicio_id = ? ORDER BY orden, id').all(s.id),
+  }));
+  const nombreServicioPlan = (fila) => {
+    if (!fila.servicio_id) return null;
+    const s = serviciosConPlanes.find((x) => x.id === fila.servicio_id);
+    if (!s) return null;
+    const p = fila.plan_id ? s.planes.find((x) => x.id === fila.plan_id) : null;
+    return p ? `${s.nombre} — ${p.nombre}` : s.nombre;
+  };
+  recurrentes.forEach((r) => { r.servicioLabel = nombreServicioPlan(r); });
+  unicos.forEach((u) => { u.servicioLabel = nombreServicioPlan(u); });
+  cobros.forEach((c) => { c.servicioLabel = nombreServicioPlan(c); });
+
   const clientesLista = db.prepare('SELECT id, nombre FROM clientes ORDER BY nombre COLLATE NOCASE').all();
 
   const subclientes = db.prepare('SELECT id, nombre FROM clientes WHERE grupo_id = ? ORDER BY nombre COLLATE NOCASE').all(cliente.id);
@@ -226,6 +259,7 @@ router.get('/:id', (req, res) => {
     grupoDe,
     gruposDisponibles,
     ESTADOS,
+    serviciosConPlanes,
     historial: audit.historial('clientes', cliente.id),
   });
 });
@@ -400,10 +434,11 @@ router.post('/:id/recurrentes', (req, res) => {
   const dia = req.body.dia_de_cobro ? Math.min(28, Math.max(1, Number(req.body.dia_de_cobro))) : null;
   const desde = /^\d{4}-\d{2}$/.test(req.body.desde) ? req.body.desde : new Date().toISOString().slice(0, 7);
   if (!nombre || !rep) { req.session.flash = { tipo: 'error', msg: 'Datos del trabajo recurrente inválidos.' }; return res.redirect('/clientes/' + cliente.id); }
+  const enlace = enlaceServicio(req.body);
   const info = db.prepare(`
-    INSERT INTO trabajos_recurrentes (cliente_id, nombre, monto_mensual, reparto_german, reparto_ezequiel, activo, dia_de_cobro, desde)
-    VALUES (?, ?, ?, ?, ?, 1, ?, ?)
-  `).run(cliente.id, nombre, monto, rep.rg, rep.re, dia, desde);
+    INSERT INTO trabajos_recurrentes (cliente_id, nombre, monto_mensual, reparto_german, reparto_ezequiel, activo, dia_de_cobro, desde, servicio_id, plan_id)
+    VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+  `).run(cliente.id, nombre, monto, rep.rg, rep.re, dia, desde, enlace.servicio_id, enlace.plan_id);
   audit.registrar(req, 'clientes', cliente.id, 'editar', `Agregó trabajo recurrente "${nombre}" (${monto})`);
   req.session.flash = { tipo: 'ok', msg: 'Trabajo recurrente agregado.' };
   res.redirect('/clientes/' + cliente.id + '#recurrentes');
@@ -425,10 +460,11 @@ router.post('/:id/recurrentes/:tid', (req, res) => {
   const activo = req.body.activo === '1' || req.body.activo === 'on' ? 1 : 0;
   const dia = req.body.dia_de_cobro ? Math.min(28, Math.max(1, Number(req.body.dia_de_cobro))) : null;
   const desde = /^\d{4}-\d{2}$/.test(req.body.desde) ? req.body.desde : t.desde;
+  const enlace = 'servicio_plan' in req.body ? enlaceServicio(req.body) : { servicio_id: t.servicio_id, plan_id: t.plan_id };
   db.prepare(`
-    UPDATE trabajos_recurrentes SET nombre=?, monto_mensual=?, reparto_german=?, reparto_ezequiel=?, activo=?, dia_de_cobro=?, desde=?
+    UPDATE trabajos_recurrentes SET nombre=?, monto_mensual=?, reparto_german=?, reparto_ezequiel=?, activo=?, dia_de_cobro=?, desde=?, servicio_id=?, plan_id=?
     WHERE id=?
-  `).run(nombre, monto, rep.rg, rep.re, activo, dia, desde, t.id);
+  `).run(nombre, monto, rep.rg, rep.re, activo, dia, desde, enlace.servicio_id, enlace.plan_id, t.id);
   // El monto nuevo rige desde este mes: los meses ya facturados quedan con el monto
   // que regía en ese momento (ver lib/billing.js#montoVigente).
   registrarCambioMonto(t.id, t.monto_mensual, monto, new Date().toISOString().slice(0, 7), req.session.user.nombre);
@@ -516,10 +552,11 @@ router.post('/:id/unicos', (req, res) => {
   const rep = repartoValido(req.body.parte_german, req.body.parte_ezequiel, monto);
   const estado = ESTADOS_TRABAJO.includes(req.body.estado) ? req.body.estado : 'pendiente';
   if (!nombre || !fecha || !rep) { req.session.flash = { tipo: 'error', msg: 'Datos del trabajo inválidos.' }; return res.redirect('/clientes/' + cliente.id); }
+  const enlaceU = enlaceServicio(req.body);
   db.prepare(`
-    INSERT INTO trabajos_unicos (cliente_id, nombre, monto, fecha, reparto_german, reparto_ezequiel, estado)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(cliente.id, nombre, monto, fecha, rep.rg, rep.re, estado);
+    INSERT INTO trabajos_unicos (cliente_id, nombre, monto, fecha, reparto_german, reparto_ezequiel, estado, servicio_id, plan_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(cliente.id, nombre, monto, fecha, rep.rg, rep.re, estado, enlaceU.servicio_id, enlaceU.plan_id);
   audit.registrar(req, 'clientes', cliente.id, 'editar', `Agregó el trabajo "${nombre}" (${monto}) — ${estado}`);
   req.session.flash = { tipo: 'ok', msg: estado === 'potencial' ? 'Trabajo potencial agregado.' : 'Trabajo agregado.' };
   res.redirect('/clientes/' + cliente.id + '#unicos');
@@ -542,8 +579,9 @@ router.post('/:id/unicos/:tid', (req, res) => {
   const fecha = req.body.fecha ? String(req.body.fecha).slice(0, 10) : t.fecha;
   const rep = repartoValido(req.body.parte_german, req.body.parte_ezequiel, monto) || { rg: t.reparto_german, re: t.reparto_ezequiel };
   const estado = ESTADOS_TRABAJO.includes(req.body.estado) ? req.body.estado : t.estado;
-  db.prepare('UPDATE trabajos_unicos SET nombre=?, monto=?, fecha=?, reparto_german=?, reparto_ezequiel=?, estado=? WHERE id=?')
-    .run(nombre, monto, fecha, rep.rg, rep.re, estado, t.id);
+  const enlaceEditU = 'servicio_plan' in req.body ? enlaceServicio(req.body) : { servicio_id: t.servicio_id, plan_id: t.plan_id };
+  db.prepare('UPDATE trabajos_unicos SET nombre=?, monto=?, fecha=?, reparto_german=?, reparto_ezequiel=?, estado=?, servicio_id=?, plan_id=? WHERE id=?')
+    .run(nombre, monto, fecha, rep.rg, rep.re, estado, enlaceEditU.servicio_id, enlaceEditU.plan_id, t.id);
 
   // Si el trabajo pasa a confirmado (pendiente) y el cliente estaba inactivo/potencial, se reactiva.
   const extra = (estado === 'pendiente' && t.estado === 'potencial') ? activarSiHaciaFalta(req, cliente) : '';
@@ -622,10 +660,11 @@ router.post('/:id/cobros', (req, res) => {
   const fechaTrabajo = req.body.fecha_trabajo ? String(req.body.fecha_trabajo).slice(0, 10) : fecha;
   const rep = repartoValido(req.body.parte_german, req.body.parte_ezequiel, monto);
   if (!nombre || !fecha || !rep) { req.session.flash = { tipo: 'error', msg: 'Datos del cobro inválidos.' }; return res.redirect('/clientes/' + cliente.id); }
+  const enlaceC = enlaceServicio(req.body);
   db.prepare(`
-    INSERT INTO cobros (cliente_id, concepto, monto, reparto_german, reparto_ezequiel, fecha_trabajo, fecha, creado_por)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(cliente.id, nombre, monto, rep.rg, rep.re, fechaTrabajo, fecha, req.session.user.nombre);
+    INSERT INTO cobros (cliente_id, concepto, monto, reparto_german, reparto_ezequiel, fecha_trabajo, fecha, creado_por, servicio_id, plan_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(cliente.id, nombre, monto, rep.rg, rep.re, fechaTrabajo, fecha, req.session.user.nombre, enlaceC.servicio_id, enlaceC.plan_id);
   const extra = activarSiHaciaFalta(req, cliente);
   audit.registrar(req, 'clientes', cliente.id, 'editar', `Registró el cobro "${nombre}" (${monto}).${extra}`);
   req.session.flash = { tipo: 'ok', msg: 'Cobro agregado.' + extra };

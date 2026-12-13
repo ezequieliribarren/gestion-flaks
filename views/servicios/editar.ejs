@@ -1,0 +1,95 @@
+<h1 class="text-2xl font-bold text-slate-800 tracking-tight mb-1">Editar servicio</h1>
+<a href="/servicios/<%= servicio.id %>" class="text-sm text-brand-600 hover:underline">&larr; Volver a la ficha</a>
+
+<form method="POST" action="/servicios/<%= servicio.id %>" class="bg-white rounded-xl shadow-card p-5 mt-4 space-y-4 max-w-2xl">
+  <div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Nombre</label>
+    <input name="nombre" value="<%= servicio.nombre %>" required
+      class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
+  </div>
+  <div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Categoría</label>
+    <input name="categoria" value="<%= servicio.categoria %>"
+      class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
+  </div>
+  <div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Descripción breve</label>
+    <textarea name="descripcion_breve" rows="2"
+      class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400"><%= servicio.descripcion_breve %></textarea>
+  </div>
+  <div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Propuesta de valor</label>
+    <textarea name="propuesta_valor" rows="2"
+      class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400"><%= servicio.propuesta_valor %></textarea>
+  </div>
+  <div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Frase comercial</label>
+    <input name="frase_comercial" value="<%= servicio.frase_comercial %>"
+      class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
+  </div>
+
+  <div class="grid grid-cols-2 gap-4">
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Precio de referencia</label>
+      <input name="precio_referencia" value="<%= servicio.precio_referencia %>" placeholder="Pendiente / $000.000 / Desde $000.000"
+        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Modalidad</label>
+      <select name="modalidad_cobro" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+        <% MODALIDADES.forEach(function(m){ %>
+          <option value="<%= m %>" <%= servicio.modalidad_cobro === m ? 'selected' : '' %>><%= MODALIDAD_LABEL[m] %></option>
+        <% }); %>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-3 gap-4">
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Definición</label>
+      <select name="estado_definicion" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+        <% ESTADOS_DEFINICION.forEach(function(e){ %>
+          <option value="<%= e %>" <%= servicio.estado_definicion === e ? 'selected' : '' %>><%= e === 'completo' ? 'Completa' : 'Pendiente' %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Comercial</label>
+      <select name="estado_comercial" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+        <% ESTADOS_COMERCIAL.forEach(function(e){ %>
+          <option value="<%= e %>" <%= servicio.estado_comercial === e ? 'selected' : '' %>><%= e %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Implementación</label>
+      <select name="estado_implementacion" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+        <% ESTADOS_IMPLEMENTACION.forEach(function(e){ %>
+          <option value="<%= e %>" <%= servicio.estado_implementacion === e ? 'selected' : '' %>><%= e %></option>
+        <% }); %>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 gap-4">
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Responsable principal</label>
+      <select name="responsable_principal" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+        <option value="">Sin definir</option>
+        <% RESPONSABLES.forEach(function(r){ %>
+          <option value="<%= r %>" <%= servicio.responsable_principal === r ? 'selected' : '' %>><%= r %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-slate-700 mb-1">Versión</label>
+      <input name="version" value="<%= servicio.version || '' %>" placeholder="1.0"
+        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2 pt-2">
+    <button class="btn bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-4 py-2.5">Guardar</button>
+    <a href="/servicios/<%= servicio.id %>" class="text-sm text-slate-500 hover:underline">Cancelar</a>
+  </div>
+</form>

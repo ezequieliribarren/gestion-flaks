@@ -49,6 +49,20 @@ try {
   console.error('Error migrando a Trabajos/Cobros:', e);
 }
 
+// Carga (una sola vez) el catálogo inicial de los 14 servicios de FLAKS.
+try {
+  require('./db/seed-servicios').seedServiciosCatalogo();
+} catch (e) {
+  console.error('Error cargando el catálogo de Servicios:', e);
+}
+
+// Carga (una sola vez) la ficha completa y aprobada del Servicio 01.
+try {
+  require('./db/seed-servicio-01').seedServicio01();
+} catch (e) {
+  console.error('Error cargando la ficha del Servicio 01:', e);
+}
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const PROD = process.env.NODE_ENV === 'production';
@@ -113,6 +127,7 @@ app.use('/', require('./routes/auth'));
 app.use('/inicio', requireAuth, require('./routes/inicio'));
 app.use('/notificaciones', requireAuth, require('./routes/notificaciones'));
 app.use('/clientes', requireAuth, require('./routes/clientes'));
+app.use('/servicios', requireAuth, require('./routes/servicios'));
 app.use('/facturacion', requireAuth, require('./routes/facturacion'));
 app.use('/gastos', requireAuth, require('./routes/gastos'));
 app.use('/caja', requireAuth, require('./routes/caja'));

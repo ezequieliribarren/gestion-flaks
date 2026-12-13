@@ -11,16 +11,21 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            display: ['Archivo', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
           },
           colors: {
             brand: {
-              50: '#eefdf6', 100: '#d5fbe6', 200: '#a8f4cd', 300: '#71e8a8',
-              400: '#3ad683', 500: '#16c169', 600: '#0da057', 700: '#0a8047', 800: '#0c663a', 900: '#0b5330',
+              50: '#f4f3f6', 100: '#e7e4ec', 200: '#cbc4d6', 300: '#a79cbc',
+              400: '#7c6f97', 500: '#564a72', 600: '#332E46', 700: '#261f36', 800: '#1c1628', 900: '#130F1E',
+            },
+            accent: {
+              50: '#e6fff2', 100: '#ccffe6', 200: '#99ffcc', 300: '#66ffb3', 400: '#39ffa3',
+              500: '#00FF7F', 600: '#00e070', 700: '#00b85c', 800: '#009048', 900: '#006e37',
             },
           },
           boxShadow: {
             card: '0 0 0 1px rgb(15 23 42 / 0.04), 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 8px 24px -8px rgb(15 23 42 / 0.10)',
-            'card-hover': '0 0 0 1px rgb(13 160 87 / 0.12), 0 2px 6px 0 rgb(15 23 42 / 0.06), 0 16px 36px -10px rgb(15 23 42 / 0.20)',
+            'card-hover': '0 0 0 1px rgb(51 46 70 / 0.12), 0 2px 6px 0 rgb(15 23 42 / 0.06), 0 16px 36px -10px rgb(15 23 42 / 0.20)',
           },
         },
       },
@@ -28,7 +33,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Archivo:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" href="/public/LOGO.png" />
   <style>
     :root { color-scheme: light; }
@@ -37,26 +42,31 @@
       -webkit-font-smoothing: antialiased;
       background-color: #f1f5f9;
       background-image:
-        radial-gradient(900px 500px at 100% -5%, rgba(52,102,240,.10), transparent 60%),
-        radial-gradient(700px 500px at -10% 110%, rgba(52,102,240,.07), transparent 55%);
+        radial-gradient(900px 500px at 100% -5%, rgba(51,46,70,.08), transparent 60%),
+        radial-gradient(700px 500px at -10% 110%, rgba(0,255,127,.05), transparent 55%);
       background-attachment: fixed;
     }
 
+    h1, h2, h3, .font-display {
+      font-family: 'Archivo', 'Inter', ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: -0.01em;
+    }
+
     .sidebar {
-      background: linear-gradient(180deg, #0b1220 0%, #0f172a 55%, #131c31 100%);
+      background: linear-gradient(180deg, #130F1E 0%, #1c1628 55%, #332E46 100%);
     }
     .nav-link { position: relative; transition: background-color .15s ease, color .15s ease; }
     .nav-link.is-active {
-      background: linear-gradient(90deg, rgba(22,193,105,.30), rgba(22,193,105,.08));
+      background: linear-gradient(90deg, rgba(0,255,127,.22), rgba(0,255,127,.06));
       color: #fff;
     }
     .nav-link.is-active::before {
       content: ''; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px;
-      border-radius: 999px; background: #3ad683;
+      border-radius: 999px; background: #00FF7F;
     }
     .nav-link svg { width: 1.1rem; height: 1.1rem; }
     .brand-mark {
-      box-shadow: 0 6px 16px -4px rgba(13,160,87,.5);
+      box-shadow: 0 6px 16px -4px rgba(0,255,127,.45);
       object-fit: cover;
     }
 
@@ -108,10 +118,10 @@
     }
     input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:focus {
       outline: none;
-      border-color: #3ad683;
-      box-shadow: 0 0 0 3px rgba(22,193,105,.15);
+      border-color: #00e070;
+      box-shadow: 0 0 0 3px rgba(0,255,127,.18);
     }
-    input[type="checkbox"], input[type="radio"] { accent-color: #0da057; }
+    input[type="checkbox"], input[type="radio"] { accent-color: #332E46; }
 
     /* Filas de tablas "planas" (no .zebra, como las de la ficha de cliente): resalte suave al pasar el mouse. */
     table:not(.zebra) tbody tr { transition: background-color .12s ease; }
@@ -181,6 +191,7 @@
             wallet: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M3.5 10h17"/><circle cx="16.5" cy="14" r="1"/>',
             folder: '<path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H10l1.6 2H18.5A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5Z"/>',
             plus: '<path d="M12 5v14M5 12h14"/>',
+            layers: '<path d="M12 3 3 8l9 5 9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/>',
           };
           return '<svg ' + attrs + '>' + (paths[name] || '') + '</svg>';
         }
@@ -189,14 +200,15 @@
         const navGrupos = [
           { href: '/inicio', label: 'Inicio', icon: 'home', hijos: [] },
           { href: '/clientes', label: 'Clientes', icon: 'users', hijos: [] },
+          { href: '/servicios', label: 'Servicios', icon: 'layers', hijos: [] },
           { href: '/facturacion', label: 'Facturación', icon: 'receipt', hijos: [] },
           { href: '/gastos', label: 'Gastos', icon: 'tag', hijos: [] },
           { href: '/caja', label: 'Caja', icon: 'wallet', hijos: [] },
         ];
         // lista plana para la barra inferior (mobile)
         const navFlat = [
-          ['/inicio', 'Inicio', 'home'], ['/clientes', 'Clientes', 'users'], ['/facturacion', 'Facturación', 'receipt'],
-          ['/gastos', 'Gastos', 'tag'], ['/caja', 'Caja', 'wallet'],
+          ['/inicio', 'Inicio', 'home'], ['/clientes', 'Clientes', 'users'], ['/servicios', 'Servicios', 'layers'],
+          ['/facturacion', 'Facturación', 'receipt'], ['/gastos', 'Gastos', 'tag'], ['/caja', 'Caja', 'wallet'],
         ];
         function _act(h) { return currentPath.indexOf(h) === 0; }
       %>

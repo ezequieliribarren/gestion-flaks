@@ -1,0 +1,108 @@
+<%
+  function badgeDef(e){
+    return { completo: 'bg-green-100 text-green-700', pendiente: 'bg-amber-100 text-amber-700' }[e] || 'bg-slate-100 text-slate-600';
+  }
+  function etiquetaDef(e){ return { completo: 'Definido', pendiente: 'Def. pendiente' }[e] || e; }
+  function badgeComercial(e){
+    return { activo: 'bg-green-100 text-green-700', pausado: 'bg-slate-200 text-slate-500', pendiente: 'bg-amber-100 text-amber-700' }[e] || 'bg-slate-100 text-slate-600';
+  }
+  function etiquetaComercial(e){ return { activo: 'Activo', pausado: 'Pausado', pendiente: 'Sin activar' }[e] || e; }
+  function badgeImpl(e){
+    return { completo: 'bg-green-100 text-green-700', en_progreso: 'bg-blue-100 text-blue-700', pendiente: 'bg-slate-100 text-slate-500' }[e] || 'bg-slate-100 text-slate-600';
+  }
+  function etiquetaImpl(e){ return { completo: 'Implementado', en_progreso: 'En implementación', pendiente: 'Sin implementar' }[e] || e; }
+  function qs(extra){
+    const base = { vista };
+    return new URLSearchParams(Object.assign(base, extra)).toString();
+  }
+%>
+
+<div class="flex items-center justify-between mb-4 gap-3">
+  <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Servicios</h1>
+</div>
+
+<!-- Resumen -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+  <div class="bg-white rounded-xl shadow-card p-4">
+    <div class="text-2xl font-bold text-slate-800"><%= resumenServicios.total %></div>
+    <div class="text-xs text-slate-500">Servicios en el catálogo</div>
+  </div>
+  <div class="bg-white rounded-xl shadow-card p-4">
+    <div class="text-2xl font-bold text-slate-800"><%= resumenServicios.definidos %> <span class="text-sm font-normal text-slate-400">/ <%= resumenServicios.total %></span></div>
+    <div class="text-xs text-slate-500">Con definición completa</div>
+  </div>
+  <div class="bg-white rounded-xl shadow-card p-4">
+    <div class="text-2xl font-bold text-slate-800"><%= resumenServicios.comercialmenteActivos %></div>
+    <div class="text-xs text-slate-500">Comercialmente activos</div>
+  </div>
+  <div class="bg-white rounded-xl shadow-card p-4">
+    <div class="text-2xl font-bold text-slate-800"><%= resumenServicios.enImplementacion %></div>
+    <div class="text-xs text-slate-500">En implementación</div>
+  </div>
+</div>
+<p class="text-xs text-slate-400 mb-5">Facturación, gastos y rentabilidad por servicio todavía no están disponibles acá — se incorporan cuando se asocien cobros/gastos a cada servicio (próximas fases).</p>
+
+<div class="flex items-center justify-end mb-4">
+  <div class="flex gap-1 bg-white rounded-lg p-1 shadow-card">
+    <a href="/servicios?<%= qs({ vista: 'tarjetas' }) %>" class="btn px-3 py-1.5 text-sm rounded-md <%= vista === 'tarjetas' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100' %>">Tarjetas</a>
+    <a href="/servicios?<%= qs({ vista: 'tabla' }) %>" class="btn px-3 py-1.5 text-sm rounded-md <%= vista === 'tabla' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100' %>">Tabla</a>
+  </div>
+</div>
+
+<% if (vista === 'tarjetas') { %>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <% servicios.forEach(function(s){ %>
+      <a href="/servicios/<%= s.id %>" class="lift bg-white rounded-xl shadow-card hover:shadow-card-hover overflow-hidden flex flex-col p-4">
+        <div class="flex items-start justify-between gap-2 mb-1.5">
+          <span class="text-[11px] font-mono text-slate-400">#<%= String(s.numero_catalogo).padStart(2, '0') %></span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeDef(s.estado_definicion) %>"><%= etiquetaDef(s.estado_definicion) %></span>
+        </div>
+        <h3 class="font-display font-bold text-slate-800 leading-snug mb-1"><%= s.nombre %></h3>
+        <div class="text-xs text-slate-400 mb-2"><%= s.categoria || 'Categoría sin definir' %></div>
+        <p class="text-xs text-slate-500 mb-3 flex-1"><%= s.descripcion_breve || 'Descripción pendiente de definir.' %></p>
+        <div class="flex items-center justify-between text-sm mb-2">
+          <span class="font-semibold text-slate-800"><%= s.precio_referencia || 'Pendiente' %></span>
+          <span class="text-xs text-slate-500"><%= MODALIDAD_LABEL[s.modalidad_cobro] %></span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeComercial(s.estado_comercial) %>"><%= etiquetaComercial(s.estado_comercial) %></span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeImpl(s.estado_implementacion) %>"><%= etiquetaImpl(s.estado_implementacion) %></span>
+        </div>
+        <% if (s.responsable_principal) { %><div class="text-[11px] text-slate-400 mt-2">Responsable: <%= s.responsable_principal %></div><% } %>
+        <% if (s.avance) { %><div class="text-[11px] text-slate-400 mt-1">Implementación: <%= s.avance.hechas %>/<%= s.avance.total %> (<%= s.avance.pct %>%)</div><% } %>
+      </a>
+    <% }); %>
+  </div>
+<% } else { %>
+  <div class="bg-white rounded-xl shadow-card overflow-x-auto">
+    <table class="zebra w-full text-sm">
+      <thead class="bg-slate-50 text-slate-500 text-left border-b border-slate-100">
+        <tr>
+          <th class="px-4 py-3 font-medium">#</th>
+          <th class="px-4 py-3 font-medium">Servicio</th>
+          <th class="px-4 py-3 font-medium text-right">Precio ref.</th>
+          <th class="px-4 py-3 font-medium hidden sm:table-cell">Modalidad</th>
+          <th class="px-4 py-3 font-medium">Definición</th>
+          <th class="px-4 py-3 font-medium hidden sm:table-cell">Comercial</th>
+          <th class="px-4 py-3 font-medium hidden sm:table-cell">Implementación</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% servicios.forEach(function(s){ %>
+          <tr>
+            <td class="px-4 py-3 text-slate-400 font-mono text-xs"><%= String(s.numero_catalogo).padStart(2, '0') %></td>
+            <td class="px-4 py-3">
+              <a href="/servicios/<%= s.id %>" class="font-medium text-slate-800 hover:text-brand-600"><%= s.nombre %></a>
+              <% if (s.categoria) { %><div class="text-xs text-slate-400"><%= s.categoria %></div><% } %>
+            </td>
+            <td class="px-4 py-3 text-right tabular-nums"><%= s.precio_referencia || 'Pendiente' %></td>
+            <td class="px-4 py-3 hidden sm:table-cell"><%= MODALIDAD_LABEL[s.modalidad_cobro] %></td>
+            <td class="px-4 py-3"><span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeDef(s.estado_definicion) %>"><%= etiquetaDef(s.estado_definicion) %></span></td>
+            <td class="px-4 py-3 hidden sm:table-cell"><span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeComercial(s.estado_comercial) %>"><%= etiquetaComercial(s.estado_comercial) %></span></td>
+            <td class="px-4 py-3 hidden sm:table-cell"><span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeImpl(s.estado_implementacion) %>"><%= etiquetaImpl(s.estado_implementacion) %></span></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
