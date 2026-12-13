@@ -1,5 +1,18 @@
 <%
-  const TABS = ['Resumen', 'Comercial', 'Operativa', 'Rentabilidad', 'Estrategia de venta', 'Responsables', 'Implementación', 'Historial'];
+  function pct(n){ return (n * 100).toFixed(2).replace('.', ',') + '%'; }
+  function badgeDef(e){ return { completo: 'bg-green-100 text-green-700', pendiente: 'bg-amber-100 text-amber-700' }[e] || 'bg-slate-100 text-slate-600'; }
+  function badgeComercial(e){ return { activo: 'bg-green-100 text-green-700', pausado: 'bg-slate-200 text-slate-500', pendiente: 'bg-amber-100 text-amber-700' }[e] || 'bg-slate-100 text-slate-600'; }
+  function badgeImpl(e){ return { completo: 'bg-green-100 text-green-700', en_progreso: 'bg-blue-100 text-blue-700', pendiente: 'bg-slate-100 text-slate-500' }[e] || 'bg-slate-100 text-slate-600'; }
+  function badgeTarea(e){
+    return {
+      pendiente: 'bg-slate-100 text-slate-500', en_proceso: 'bg-blue-100 text-blue-700', en_revision: 'bg-amber-100 text-amber-700',
+      completada: 'bg-green-100 text-green-700', bloqueada: 'bg-red-100 text-red-700',
+    }[e] || 'bg-slate-100 text-slate-600';
+  }
+  const TABS = [
+    ['resumen', 'Resumen'], ['comercial', 'Comercial'], ['operativa', 'Operativa'], ['rentabilidad', 'Rentabilidad'],
+    ['estrategia', 'Estrategia de venta'], ['responsables', 'Responsables'], ['implementacion', 'Implementación'], ['historial', 'Historial'],
+  ];
 %>
 
 <div class="flex items-center justify-between mb-1 gap-3">
@@ -17,52 +30,478 @@
 </div>
 <a href="/servicios" class="text-sm text-brand-600 hover:underline">&larr; Volver al catálogo</a>
 
-<!-- Pestañas (la ficha completa de las 8 secciones llega en la Fase 4) -->
 <div class="flex gap-4 border-b border-slate-200 mt-5 mb-5 overflow-x-auto">
-  <% TABS.forEach(function(t, i){ %>
-    <span class="text-sm font-medium pb-2 whitespace-nowrap <%= i === 0 ? 'text-brand-600 border-b-2 border-brand-600' : 'text-slate-400' %>"><%= t %></span>
+  <% TABS.forEach(function(t){ %>
+    <button type="button" class="tab-btn pb-2.5 -mb-px text-sm font-medium border-b-2 whitespace-nowrap transition-colors text-slate-500 border-transparent hover:text-slate-700" data-tab="<%= t[0] %>"><%= t[1] %></button>
   <% }); %>
 </div>
 
-<div class="bg-white rounded-xl shadow-card p-5 space-y-4">
-  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-    <div>
-      <div class="text-xs text-slate-400 mb-1">Categoría</div>
-      <div class="text-sm text-slate-700"><%= servicio.categoria || 'Sin definir' %></div>
+<!-- Resumen -->
+<div data-panel="resumen">
+  <div class="bg-white rounded-xl shadow-card p-5 space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div><div class="text-xs text-slate-400 mb-1">Categoría</div><div class="text-sm text-slate-700"><%= servicio.categoria || 'Sin definir' %></div></div>
+      <div><div class="text-xs text-slate-400 mb-1">Precio de referencia</div><div class="text-sm text-slate-700 font-medium"><%= servicio.precio_referencia || 'Pendiente' %></div></div>
+      <div><div class="text-xs text-slate-400 mb-1">Modalidad</div><div class="text-sm text-slate-700"><%= MODALIDAD_LABEL[servicio.modalidad_cobro] %></div></div>
+      <div><div class="text-xs text-slate-400 mb-1">Responsable principal</div><div class="text-sm text-slate-700"><%= servicio.responsable_principal || 'Sin definir' %></div></div>
     </div>
-    <div>
-      <div class="text-xs text-slate-400 mb-1">Precio de referencia</div>
-      <div class="text-sm text-slate-700 font-medium"><%= servicio.precio_referencia || 'Pendiente' %></div>
-    </div>
-    <div>
-      <div class="text-xs text-slate-400 mb-1">Modalidad</div>
-      <div class="text-sm text-slate-700"><%= MODALIDAD_LABEL[servicio.modalidad_cobro] %></div>
-    </div>
-    <div>
-      <div class="text-xs text-slate-400 mb-1">Responsable principal</div>
-      <div class="text-sm text-slate-700"><%= servicio.responsable_principal || 'Sin definir' %></div>
+    <div><div class="text-xs text-slate-400 mb-1">Propuesta de valor</div><div class="text-sm text-slate-700"><%= servicio.propuesta_valor || 'Todavía no está redactada.' %></div></div>
+    <div><div class="text-xs text-slate-400 mb-1">Frase comercial</div><div class="text-sm text-slate-700"><%= servicio.frase_comercial || 'Todavía no está redactada.' %></div></div>
+    <div class="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-100">
+      <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeDef(servicio.estado_definicion) %>">Definición: <%= servicio.estado_definicion === 'completo' ? 'completa' : 'pendiente' %></span>
+      <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeComercial(servicio.estado_comercial) %>">Comercial: <%= servicio.estado_comercial %></span>
+      <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeImpl(servicio.estado_implementacion) %>">Implementación: <%= servicio.estado_implementacion %></span>
+      <% if (servicio.version) { %><span class="text-[11px] text-slate-400">v<%= servicio.version %></span><% } %>
     </div>
   </div>
 
-  <div>
-    <div class="text-xs text-slate-400 mb-1">Propuesta de valor</div>
-    <div class="text-sm text-slate-700"><%= servicio.propuesta_valor || 'Todavía no está redactada.' %></div>
+  <% if (avance) { %>
+    <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+      <div class="flex items-center justify-between text-sm mb-1.5"><span class="font-medium text-slate-700">Avance de implementación</span><span class="text-slate-500"><%= avance.hechas %>/<%= avance.total %> (<%= avance.pct %>%)</span></div>
+      <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-brand-600" style="width:<%= avance.pct %>%"></div></div>
+    </div>
+  <% } %>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+    <div class="bg-white rounded-xl shadow-card p-4">
+      <div class="text-lg font-bold text-slate-800"><%= fmt.formatARS(recurrentesAsociados.total) %></div>
+      <div class="text-xs text-slate-500"><%= recurrentesAsociados.n %> recurrente(s) asociado(s) — mensual</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-card p-4">
+      <div class="text-lg font-bold text-slate-800"><%= fmt.formatARS(unicosAsociados.total) %></div>
+      <div class="text-xs text-slate-500"><%= unicosAsociados.n %> trabajo(s) pendiente(s) asociado(s)</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-card p-4">
+      <div class="text-lg font-bold text-slate-800"><%= fmt.formatARS(cobrosAsociados.total) %></div>
+      <div class="text-xs text-slate-500"><%= cobrosAsociados.n %> cobro(s) histórico(s) asociado(s)</div>
+    </div>
   </div>
-  <div>
-    <div class="text-xs text-slate-400 mb-1">Frase comercial</div>
-    <div class="text-sm text-slate-700"><%= servicio.frase_comercial || 'Todavía no está redactada.' %></div>
+  <p class="text-xs text-slate-400 mt-2">Estos totales suman lo que ya se asoció a este servicio desde la ficha de cada cliente. No reflejan rentabilidad real si todavía faltan gastos por asignar.</p>
+</div>
+
+<!-- Comercial -->
+<div data-panel="comercial" hidden>
+  <div class="bg-white rounded-xl shadow-card p-5">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Planes comerciales</h3>
+    <% if (!planesFicha.length) { %><p class="text-sm text-slate-400 mb-3">Todavía no hay planes definidos.</p><% } %>
+    <div class="space-y-3 mb-4">
+      <% planesFicha.forEach(function(p){ %>
+        <div class="border border-slate-200 rounded-lg p-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+            <div class="font-medium text-slate-800"><%= p.nombre %></div>
+            <div class="text-sm font-semibold text-slate-800"><%= p.precio ? fmt.formatARS(p.precio) : 'Pendiente' %> <span class="text-xs text-slate-400 font-normal">· <%= MODALIDAD_LABEL[p.modalidad_cobro] %></span></div>
+          </div>
+          <% if (p.incremento) { %><div class="text-xs text-slate-400 mb-1">Incremento vs. base: <%= fmt.formatARS(p.incremento) %></div><% } %>
+          <% if (p.descripcion) { %><div class="text-xs text-slate-500 mb-2"><%= p.descripcion %></div><% } %>
+          <ul class="text-sm text-slate-600 list-decimal list-inside space-y-0.5 mb-2">
+            <% p.entregables.forEach(function(e){ %>
+              <li class="flex items-start justify-between gap-2">
+                <span><%= e.texto %></span>
+                <form method="POST" action="/servicios/<%= servicio.id %>/planes/<%= p.id %>/entregables/<%= e.id %>/eliminar" class="shrink-0"><button class="text-slate-300 hover:text-red-500 text-xs">✕</button></form>
+              </li>
+            <% }); %>
+          </ul>
+          <form method="POST" action="/servicios/<%= servicio.id %>/planes/<%= p.id %>/entregables" class="flex gap-2">
+            <input name="texto" placeholder="Agregar entregable…" class="flex-1 rounded border border-slate-300 px-2 py-1 text-xs" />
+            <button class="text-xs text-brand-600 hover:underline shrink-0">+ Agregar</button>
+          </form>
+          <details class="mt-2">
+            <summary class="text-xs text-slate-400 cursor-pointer hover:text-slate-600">Editar / eliminar plan</summary>
+            <form method="POST" action="/servicios/<%= servicio.id %>/planes/<%= p.id %>" class="grid grid-cols-2 gap-2 mt-2">
+              <input name="nombre" value="<%= p.nombre %>" class="col-span-2 rounded border border-slate-300 px-2 py-1 text-xs" />
+              <input name="precio" type="number" step="0.01" value="<%= p.precio || '' %>" placeholder="Precio" class="rounded border border-slate-300 px-2 py-1 text-xs" />
+              <select name="modalidad_cobro" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                <% MODALIDADES.forEach(function(m){ %><option value="<%= m %>" <%= p.modalidad_cobro === m ? 'selected' : '' %>><%= MODALIDAD_LABEL[m] %></option><% }); %>
+              </select>
+              <input name="incremento" type="number" step="0.01" value="<%= p.incremento || '' %>" placeholder="Incremento vs. base" class="col-span-2 rounded border border-slate-300 px-2 py-1 text-xs" />
+              <textarea name="descripcion" placeholder="Descripción" class="col-span-2 rounded border border-slate-300 px-2 py-1 text-xs"><%= p.descripcion %></textarea>
+              <div class="col-span-2 flex items-center justify-between">
+                <button class="text-xs text-brand-600 hover:underline">Guardar</button>
+                <button name="_accion" value="eliminar" onclick="return confirm('¿Eliminar este plan?')" class="text-xs text-red-600 hover:underline">Eliminar plan</button>
+              </div>
+            </form>
+          </details>
+        </div>
+      <% }); %>
+    </div>
+    <form method="POST" action="/servicios/<%= servicio.id %>/planes" class="grid grid-cols-2 gap-2 bg-slate-50 rounded-lg p-3">
+      <input name="nombre" required placeholder="Nombre del plan" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="precio" type="number" step="0.01" placeholder="Precio" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <select name="modalidad_cobro" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <% MODALIDADES.forEach(function(m){ %><option value="<%= m %>"><%= MODALIDAD_LABEL[m] %></option><% }); %>
+      </select>
+      <button class="col-span-2 btn bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-4 py-2">+ Agregar plan</button>
+    </form>
   </div>
 
-  <div class="flex items-center gap-4 text-xs text-slate-400 pt-2 border-t border-slate-100">
-    <span>Estado de definición: <b class="text-slate-600"><%= servicio.estado_definicion === 'completo' ? 'Completa' : 'Pendiente' %></b></span>
-    <span>Estado comercial: <b class="text-slate-600"><%= servicio.estado_comercial %></b></span>
-    <span>Implementación: <b class="text-slate-600"><%= servicio.estado_implementacion %></b></span>
-    <% if (avance) { %><span>Checklist: <b class="text-slate-600"><%= avance.hechas %>/<%= avance.total %></b></span><% } %>
+  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Condiciones comerciales</h3>
+    <% if (!condiciones.length) { %><p class="text-sm text-slate-400 mb-3">Sin condiciones cargadas.</p><% } %>
+    <div class="divide-y divide-slate-100 mb-3">
+      <% condiciones.forEach(function(c){ %>
+        <div class="flex items-center justify-between gap-3 py-2 text-sm">
+          <div><span class="font-medium text-slate-700"><%= c.etiqueta %>:</span> <span class="text-slate-600"><%= c.valor %></span></div>
+          <form method="POST" action="/servicios/<%= servicio.id %>/condiciones/<%= c.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+        </div>
+      <% }); %>
+    </div>
+    <form method="POST" action="/servicios/<%= servicio.id %>/condiciones" class="flex gap-2">
+      <input name="etiqueta" placeholder="Ej: Anticipo" required class="w-1/3 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="valor" placeholder="Ej: 50% al contratar" required class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="text-sm text-brand-600 hover:underline shrink-0">+ Agregar</button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Público objetivo</h3>
+    <% ['prioritario', 'secundario', 'excluido'].forEach(function(tipo){ %>
+      <div class="mb-3">
+        <div class="text-xs font-medium text-slate-500 mb-1 capitalize"><%= tipo %></div>
+        <div class="flex flex-wrap gap-1.5">
+          <% publico.filter(function(p){ return p.tipo === tipo; }).forEach(function(p){ %>
+            <form method="POST" action="/servicios/<%= servicio.id %>/publico/<%= p.id %>/eliminar" class="inline">
+              <button class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full px-2.5 py-1"><%= p.texto %> ✕</button>
+            </form>
+          <% }); %>
+        </div>
+      </div>
+    <% }); %>
+    <form method="POST" action="/servicios/<%= servicio.id %>/publico" class="flex gap-2">
+      <select name="tipo" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="prioritario">Prioritario</option><option value="secundario">Secundario</option><option value="excluido">Excluido</option>
+      </select>
+      <input name="texto" placeholder="Ej: profesionales de la salud" required class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="text-sm text-brand-600 hover:underline shrink-0">+ Agregar</button>
+    </form>
   </div>
 </div>
 
-<div class="mt-4 text-sm text-slate-400 bg-slate-50 border border-slate-200 rounded-xl p-4">
-  Las pestañas Comercial, Operativa, Rentabilidad, Estrategia de venta, Responsables, Implementación e Historial
-  se desarrollan en las próximas fases del módulo (planes, entregables, condiciones comerciales, calculadora de
-  rentabilidad, checklist y versionado).
+<!-- Operativa -->
+<div data-panel="operativa" hidden>
+  <div class="bg-white rounded-xl shadow-card p-5">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Herramientas</h3>
+    <% if (!herramientas.length) { %><p class="text-sm text-slate-400 mb-3">Sin herramientas cargadas.</p><% } %>
+    <div class="divide-y divide-slate-100 mb-3">
+      <% herramientas.forEach(function(h){ %>
+        <div class="flex items-center justify-between gap-3 py-2 text-sm">
+          <div><span class="font-medium text-slate-700"><%= h.nombre %></span><% if (h.categoria) { %> <span class="text-xs text-slate-400">· <%= h.categoria %></span><% } %><% if (h.gasto_id) { %> <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-700">vinculada a un gasto</span><% } %></div>
+          <form method="POST" action="/servicios/<%= servicio.id %>/herramientas/<%= h.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+        </div>
+      <% }); %>
+    </div>
+    <form method="POST" action="/servicios/<%= servicio.id %>/herramientas" class="flex gap-2">
+      <input name="nombre" placeholder="Nombre" required class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="categoria" placeholder="Categoría (opcional)" class="w-1/3 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="text-sm text-brand-600 hover:underline shrink-0">+ Agregar</button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+    <h3 class="font-display font-bold text-slate-800 mb-1">Costos estimados de producción</h3>
+    <p class="text-xs text-slate-400 mb-3">Reales, imputados (distribuidos sobre una capacidad hipotética) o amortizaciones. Si "Plan" queda vacío, es un costo general del servicio y no entra en la calculadora por unidad vendida.</p>
+    <% if (!costos.length) { %><p class="text-sm text-slate-400 mb-3">Sin costos cargados.</p><% } %>
+    <table class="w-full text-sm mb-3">
+      <thead class="text-slate-400 text-xs text-left"><tr><th class="pb-1">Concepto</th><th class="pb-1">Plan</th><th class="pb-1">Tipo</th><th class="pb-1 text-right">Monto</th><th></th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        <% costos.forEach(function(c){ var pl = planesFicha.find(function(p){ return p.id === c.plan_id; }); %>
+          <tr>
+            <td class="py-1.5"><%= c.concepto %><% if (c.nota) { %><div class="text-[11px] text-slate-400"><%= c.nota %></div><% } %></td>
+            <td class="py-1.5 text-xs text-slate-500"><%= pl ? pl.nombre : '—' %></td>
+            <td class="py-1.5 text-xs text-slate-500"><%= c.tipo %></td>
+            <td class="py-1.5 text-right tabular-nums"><%= fmt.formatARS(c.monto) %></td>
+            <td class="py-1.5"><form method="POST" action="/servicios/<%= servicio.id %>/costos/<%= c.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+    <form method="POST" action="/servicios/<%= servicio.id %>/costos" class="grid grid-cols-4 gap-2 bg-slate-50 rounded-lg p-3">
+      <input name="concepto" placeholder="Concepto" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="monto" type="number" step="0.01" placeholder="Monto" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <select name="tipo" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="imputado">Imputado</option><option value="real">Real</option><option value="amortizacion">Amortización</option>
+      </select>
+      <select name="plan_id" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="">Costo general (sin plan)</option>
+        <% planesFicha.forEach(function(p){ %><option value="<%= p.id %>"><%= p.nombre %></option><% }); %>
+      </select>
+      <input name="nota" placeholder="Nota (opcional)" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="col-span-4 text-sm text-brand-600 hover:underline text-left">+ Agregar costo</button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+    <h3 class="font-display font-bold text-slate-800 mb-1">Horas de producción</h3>
+    <p class="text-xs text-slate-400 mb-3">Por actividad y por socio. Sirve para calcular el costo de trabajo y la rentabilidad de cada plan.</p>
+    <% if (!horas.length) { %><p class="text-sm text-slate-400 mb-3">Sin horas cargadas.</p><% } %>
+    <table class="w-full text-sm mb-3">
+      <thead class="text-slate-400 text-xs text-left"><tr><th class="pb-1">Actividad</th><th class="pb-1">Plan</th><th class="pb-1 text-right">German</th><th class="pb-1 text-right">Ezequiel</th><th></th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        <% horas.forEach(function(h){ var pl = planesFicha.find(function(p){ return p.id === h.plan_id; }); %>
+          <tr>
+            <td class="py-1.5"><%= h.actividad %></td>
+            <td class="py-1.5 text-xs text-slate-500"><%= pl ? pl.nombre : '—' %></td>
+            <td class="py-1.5 text-right tabular-nums"><%= h.horas_german %></td>
+            <td class="py-1.5 text-right tabular-nums"><%= h.horas_ezequiel %></td>
+            <td class="py-1.5"><form method="POST" action="/servicios/<%= servicio.id %>/horas/<%= h.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+    <form method="POST" action="/servicios/<%= servicio.id %>/horas" class="grid grid-cols-4 gap-2 bg-slate-50 rounded-lg p-3">
+      <input name="actividad" placeholder="Actividad" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="horas_german" type="number" step="0.25" placeholder="Horas German" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="horas_ezequiel" type="number" step="0.25" placeholder="Horas Ezequiel" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <select name="plan_id" class="col-span-4 rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="">Horas generales (sin plan)</option>
+        <% planesFicha.forEach(function(p){ %><option value="<%= p.id %>"><%= p.nombre %></option><% }); %>
+      </select>
+      <button class="col-span-4 text-sm text-brand-600 hover:underline text-left">+ Agregar horas</button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Gastos asociados</h3>
+    <p class="text-xs text-slate-400 mb-3">El gasto real sigue existiendo una sola vez en Gastos — esto solo imputa su costo a este servicio, para calcular rentabilidad.</p>
+    <% if (!gastosAsociados.length) { %><p class="text-sm text-slate-400 mb-3">Sin gastos asociados.</p><% } %>
+    <div class="divide-y divide-slate-100 mb-3">
+      <% gastosAsociados.forEach(function(g){ %>
+        <div class="flex items-center justify-between gap-3 py-2 text-sm">
+          <div><span class="font-medium text-slate-700"><%= g.descripcion %></span> <span class="text-xs text-slate-400"><%= fmt.formatARS(g.monto_gasto) %> · <%= g.porcentaje %>% imputado = <%= fmt.formatARS(g.monto_gasto * g.porcentaje / 100) %></span></div>
+          <form method="POST" action="/servicios/<%= servicio.id %>/gastos/<%= g.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+        </div>
+      <% }); %>
+    </div>
+    <form method="POST" action="/servicios/<%= servicio.id %>/gastos" class="flex gap-2">
+      <select name="gasto_id" required class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="">Elegir gasto…</option>
+        <% gastosDisponibles.forEach(function(g){ %><option value="<%= g.id %>"><%= g.descripcion %> (<%= fmt.formatARS(g.monto) %>)</option><% }); %>
+      </select>
+      <input name="porcentaje" type="number" min="1" max="100" value="100" class="w-20 rounded border border-slate-300 px-2 py-1.5 text-sm" title="% imputado" />
+      <button class="text-sm text-brand-600 hover:underline shrink-0">+ Asociar</button>
+    </form>
+  </div>
 </div>
+
+<!-- Rentabilidad -->
+<div data-panel="rentabilidad" hidden>
+  <div class="bg-white rounded-xl shadow-card p-5">
+    <h3 class="font-display font-bold text-slate-800 mb-1">Rentabilidad por plan (estimada)</h3>
+    <p class="text-xs text-slate-400 mb-3">Basada en el precio de catálogo, los costos y las horas cargadas en Comercial/Operativa — no en cobros reales.</p>
+    <% if (!rentabilidadPorPlan.length) { %><p class="text-sm text-slate-400">Cargá planes en la pestaña Comercial para ver esto.</p><% } %>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-slate-400 text-xs text-left border-b border-slate-100">
+          <tr><th class="pb-2">Plan</th><th class="pb-2 text-right">Precio</th><th class="pb-2 text-right">Herramientas</th><th class="pb-2 text-right">Trabajo</th><th class="pb-2 text-right">Resultado</th><th class="pb-2 text-right">Margen</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% rentabilidadPorPlan.forEach(function(r){ %>
+            <tr>
+              <td class="py-2 font-medium text-slate-700"><%= r.plan.nombre %></td>
+              <td class="py-2 text-right tabular-nums"><%= fmt.formatARS(r.precio) %></td>
+              <td class="py-2 text-right tabular-nums"><%= fmt.formatARS(r.herramientas) %></td>
+              <td class="py-2 text-right tabular-nums"><%= fmt.formatARS(r.trabajo) %></td>
+              <td class="py-2 text-right tabular-nums font-medium <%= r.resultado >= 0 ? 'text-green-700' : 'text-red-700' %>"><%= fmt.formatARS(r.resultado) %></td>
+              <td class="py-2 text-right tabular-nums"><%= pct(r.margen) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+    <h3 class="font-display font-bold text-slate-800 mb-1">Calculadora interactiva</h3>
+    <p class="text-xs text-slate-400 mb-4">Simulación: elegí cuántas unidades de cada plan se venden y la inversión en publicidad. Los resultados se calculan con fórmulas, no son valores fijos. La división 50/50 es una referencia, no una orden de retiro — no confundir con el flujo de caja real.</p>
+    <form method="GET" action="/servicios/<%= servicio.id %>#rentabilidad" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+      <% planesFicha.forEach(function(p){ %>
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1"><%= p.nombre %></label>
+          <input name="cant_<%= p.id %>" type="number" min="0" value="<%= calcInputs.cantidades[p.id] || 0 %>" class="w-full rounded border border-slate-300 px-2 py-1.5 text-sm" />
+        </div>
+      <% }); %>
+      <div><label class="block text-[11px] text-slate-500 mb-1">Valor hora German</label><input name="vg" type="number" value="<%= calcInputs.vg %>" class="w-full rounded border border-slate-300 px-2 py-1.5 text-sm" /></div>
+      <div><label class="block text-[11px] text-slate-500 mb-1">Valor hora Ezequiel</label><input name="ve" type="number" value="<%= calcInputs.ve %>" class="w-full rounded border border-slate-300 px-2 py-1.5 text-sm" /></div>
+      <div><label class="block text-[11px] text-slate-500 mb-1">Publicidad</label><input name="pub" type="number" value="<%= calcInputs.pub %>" class="w-full rounded border border-slate-300 px-2 py-1.5 text-sm" /></div>
+      <div><label class="block text-[11px] text-slate-500 mb-1">Otros gastos</label><input name="otros" type="number" value="<%= calcInputs.otros %>" class="w-full rounded border border-slate-300 px-2 py-1.5 text-sm" /></div>
+      <button class="col-span-2 sm:col-span-4 btn bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-4 py-2">Recalcular</button>
+    </form>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Facturación</div><div class="text-base font-bold text-slate-800"><%= fmt.formatARS(calc.facturacion) %></div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Herramientas e infraestructura</div><div class="text-base font-bold text-slate-800"><%= fmt.formatARS(calc.herramientas) %></div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Trabajo de los socios</div><div class="text-base font-bold text-slate-800"><%= fmt.formatARS(calc.trabajoSocios) %></div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Publicidad</div><div class="text-base font-bold text-slate-800"><%= fmt.formatARS(calc.publicidad) %></div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Resultado económico</div><div class="text-base font-bold <%= calc.resultadoEconomico >= 0 ? 'text-green-700' : 'text-red-700' %>"><%= fmt.formatARS(calc.resultadoEconomico) %></div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Margen económico</div><div class="text-base font-bold text-slate-800"><%= pct(calc.margenEconomico) %></div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Horas imputadas</div><div class="text-base font-bold text-slate-800"><%= calc.horasImputadas %> h</div></div>
+      <div class="bg-slate-50 rounded-lg p-3"><div class="text-xs text-slate-500">Disponible antes de remunerar el trabajo de los socios</div><div class="text-base font-bold text-slate-800"><%= fmt.formatARS(calc.disponibleAntesDeRemunerar) %></div></div>
+      <div class="bg-slate-50 rounded-lg p-3 col-span-2 sm:col-span-4"><div class="text-xs text-slate-500">Resultado equivalente por socio al 50%</div><div class="text-base font-bold text-slate-800"><%= fmt.formatARS(calc.resultadoPorSocio50) %></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Estrategia de venta -->
+<div data-panel="estrategia" hidden>
+  <div class="bg-white rounded-xl shadow-card p-5">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Canales</h3>
+    <% ['principal', 'complementario', 'evaluar'].forEach(function(tipo){ %>
+      <div class="mb-3">
+        <div class="text-xs font-medium text-slate-500 mb-1 capitalize"><%= tipo === 'evaluar' ? 'A evaluar después' : tipo %></div>
+        <div class="space-y-1">
+          <% estrategia.filter(function(e){ return e.tipo === tipo; }).forEach(function(e){ %>
+            <div class="flex items-center justify-between text-sm bg-slate-50 rounded px-2.5 py-1.5">
+              <span><%= e.canal %><% if (e.nota) { %> <span class="text-xs text-slate-400">— <%= e.nota %></span><% } %></span>
+              <form method="POST" action="/servicios/<%= servicio.id %>/estrategia/<%= e.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+            </div>
+          <% }); %>
+        </div>
+      </div>
+    <% }); %>
+    <form method="POST" action="/servicios/<%= servicio.id %>/estrategia" class="flex gap-2">
+      <select name="tipo" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="principal">Principal</option><option value="complementario">Complementario</option><option value="evaluar">A evaluar</option>
+      </select>
+      <input name="canal" placeholder="Ej: Meta Ads" required class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="nota" placeholder="Nota (opcional)" class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="text-sm text-brand-600 hover:underline shrink-0">+ Agregar</button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-card p-5 mt-4">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Objetivos comerciales</h3>
+    <% if (!objetivos.length) { %><p class="text-sm text-slate-400 mb-3">Sin objetivos cargados.</p><% } %>
+    <div class="divide-y divide-slate-100 mb-3">
+      <% objetivos.forEach(function(o){ %>
+        <div class="flex items-center justify-between gap-3 py-2 text-sm">
+          <div><%= o.texto %><% if (o.meta_valor) { %> <span class="text-xs text-slate-400">(<%= o.meta_valor %><%= o.meta_unidad ? ' ' + o.meta_unidad : '' %><% if (o.periodo) { %> · <%= o.periodo %><% } %>)</span><% } %></div>
+          <form method="POST" action="/servicios/<%= servicio.id %>/objetivos/<%= o.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+        </div>
+      <% }); %>
+    </div>
+    <form method="POST" action="/servicios/<%= servicio.id %>/objetivos" class="grid grid-cols-4 gap-2">
+      <input name="texto" placeholder="Objetivo" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="meta_valor" type="number" step="0.01" placeholder="Meta (número)" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <input name="meta_unidad" placeholder="Unidad" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="col-span-4 text-sm text-brand-600 hover:underline text-left">+ Agregar</button>
+    </form>
+  </div>
+</div>
+
+<!-- Responsables -->
+<div data-panel="responsables" hidden>
+  <div class="bg-white rounded-xl shadow-card p-5">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Responsabilidades internas</h3>
+    <% ['German', 'Ezequiel', 'Ambos'].forEach(function(persona){ %>
+      <div class="mb-3">
+        <div class="text-xs font-medium text-slate-500 mb-1"><%= persona %></div>
+        <div class="space-y-1">
+          <% responsables.filter(function(r){ return r.persona === persona; }).forEach(function(r){ %>
+            <div class="flex items-center justify-between text-sm bg-slate-50 rounded px-2.5 py-1.5">
+              <span><%= r.area %></span>
+              <form method="POST" action="/servicios/<%= servicio.id %>/responsables/<%= r.id %>/eliminar"><button class="text-slate-300 hover:text-red-500">✕</button></form>
+            </div>
+          <% }); %>
+        </div>
+      </div>
+    <% }); %>
+    <form method="POST" action="/servicios/<%= servicio.id %>/responsables" class="flex gap-2">
+      <select name="persona" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <% RESPONSABLES.forEach(function(r){ %><option value="<%= r %>"><%= r %></option><% }); %>
+      </select>
+      <input name="area" placeholder="Ej: Diseño y desarrollo web" required class="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="text-sm text-brand-600 hover:underline shrink-0">+ Agregar</button>
+    </form>
+  </div>
+</div>
+
+<!-- Implementación -->
+<div data-panel="implementacion" hidden>
+  <% if (avance) { %>
+    <div class="bg-white rounded-xl shadow-card p-5 mb-4">
+      <div class="flex items-center justify-between text-sm mb-1.5"><span class="font-medium text-slate-700">Avance</span><span class="text-slate-500"><%= avance.hechas %>/<%= avance.total %> (<%= avance.pct %>%)</span></div>
+      <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-brand-600" style="width:<%= avance.pct %>%"></div></div>
+    </div>
+  <% } %>
+  <div class="bg-white rounded-xl shadow-card p-5">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Checklist de implementación</h3>
+    <% if (!tareas.length) { %><p class="text-sm text-slate-400 mb-3">Sin tareas cargadas.</p><% } %>
+    <div class="space-y-2 mb-4">
+      <% tareas.forEach(function(t){ %>
+        <div class="border border-slate-200 rounded-lg p-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="font-medium text-slate-800 text-sm"><%= t.titulo %></div>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full <%= badgeTarea(t.estado) %>"><%= t.estado.replace('_', ' ') %></span>
+          </div>
+          <% if (t.descripcion) { %><div class="text-xs text-slate-500 mt-1"><%= t.descripcion %></div><% } %>
+          <div class="text-xs text-slate-400 mt-1">
+            Prioridad <%= t.prioridad %>
+            <% if (t.responsable_id) { %> · <% var ru = usuarios.find(function(u){ return u.id === t.responsable_id; }); %><%= ru ? ru.nombre : '—' %><% } %>
+            <% if (t.fecha_limite) { %> · Límite <%= fmt.formatFecha(t.fecha_limite) %><% } %>
+          </div>
+          <form method="POST" action="/servicios/<%= servicio.id %>/tareas/<%= t.id %>" class="flex items-center gap-2 mt-2">
+            <select name="estado" onchange="this.form.submit()" class="rounded border border-slate-300 px-2 py-1 text-xs">
+              <% ESTADOS_TAREA.forEach(function(e){ %><option value="<%= e %>" <%= t.estado === e ? 'selected' : '' %>><%= e.replace('_', ' ') %></option><% }); %>
+            </select>
+            <button name="_accion" value="eliminar" onclick="return confirm('¿Eliminar esta tarea?')" class="text-xs text-red-600 hover:underline ml-auto">Eliminar</button>
+          </form>
+        </div>
+      <% }); %>
+    </div>
+    <form method="POST" action="/servicios/<%= servicio.id %>/tareas" class="grid grid-cols-2 gap-2 bg-slate-50 rounded-lg p-3">
+      <input name="titulo" placeholder="Título" required class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <textarea name="descripcion" placeholder="Descripción (opcional)" class="col-span-2 rounded border border-slate-300 px-2 py-1.5 text-sm"></textarea>
+      <select name="responsable_id" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <option value="">Sin responsable</option>
+        <% usuarios.forEach(function(u){ %><option value="<%= u.id %>"><%= u.nombre %></option><% }); %>
+      </select>
+      <select name="prioridad" class="rounded border border-slate-300 px-2 py-1.5 text-sm">
+        <% PRIORIDADES_TAREA.forEach(function(p){ %><option value="<%= p %>" <%= p === 'media' ? 'selected' : '' %>><%= p %></option><% }); %>
+      </select>
+      <input name="fecha_limite" type="date" class="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+      <button class="rounded border border-slate-300 px-2 py-1.5 text-sm text-slate-400">Observaciones no incluidas acá</button>
+      <button class="col-span-2 btn bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg px-4 py-2">+ Agregar tarea</button>
+    </form>
+  </div>
+</div>
+
+<!-- Historial -->
+<div data-panel="historial" hidden>
+  <div class="bg-white rounded-xl shadow-card p-5">
+    <h3 class="font-display font-bold text-slate-800 mb-3">Historial de cambios</h3>
+    <% if (!versiones.length) { %><p class="text-sm text-slate-400">Todavía no hay cambios registrados en esta ficha.</p><% } %>
+    <div class="divide-y divide-slate-100">
+      <% versiones.slice(0, 100).forEach(function(v){ %>
+        <div class="py-2 text-sm">
+          <div class="text-slate-700"><span class="font-medium"><%= v.tabla %></span> · <%= v.campo %>: <span class="text-red-500 line-through"><%= v.valor_anterior || '(vacío)' %></span> → <span class="text-green-700"><%= v.valor_nuevo || '(vacío)' %></span></div>
+          <div class="text-xs text-slate-400"><%= v.usuario || 'desconocido' %> · <%= fmt.formatFecha(v.fecha) %></div>
+        </div>
+      <% }); %>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var TABS_VALIDOS = <%- JSON.stringify(TABS.map(function(t){ return t[0]; })) %>;
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
+    var panels = Array.prototype.slice.call(document.querySelectorAll('[data-panel]'));
+    function activar(nombre) {
+      tabs.forEach(function (b) {
+        var on = b.dataset.tab === nombre;
+        b.classList.toggle('text-brand-700', on);
+        b.classList.toggle('border-brand-600', on);
+        b.classList.toggle('text-slate-500', !on);
+        b.classList.toggle('border-transparent', !on);
+        b.classList.toggle('hover:text-slate-700', !on);
+      });
+      panels.forEach(function (p) { p.hidden = p.dataset.panel !== nombre; });
+    }
+    tabs.forEach(function (b) {
+      b.addEventListener('click', function () {
+        activar(b.dataset.tab);
+        history.replaceState(null, '', '#' + b.dataset.tab);
+      });
+    });
+    var hash = location.hash.slice(1);
+    activar(TABS_VALIDOS.indexOf(hash) >= 0 ? hash : 'resumen');
+  })();
+</script>
