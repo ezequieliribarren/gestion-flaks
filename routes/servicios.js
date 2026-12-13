@@ -131,7 +131,7 @@ router.post('/:id', (req, res) => {
       actualizado_en=datetime('now'), actualizado_por=@usuario
     WHERE id=@id
   `).run({ ...d, id: servicio.id, usuario: req.session.user.nombre });
-  registrarCambiosFila(servicio.id, 'servicios', servicio, d, req.session.user.nombre);
+  registrarCambiosFila(servicio.id, 'servicios', servicio, { ...servicio, ...d }, req.session.user.nombre);
   audit.registrar(req, 'servicios', servicio.id, 'editar', `Editó el servicio "${d.nombre}"`);
   req.session.flash = { tipo: 'ok', msg: 'Servicio actualizado.' };
   res.redirect('/servicios/' + servicio.id);

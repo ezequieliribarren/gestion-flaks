@@ -56,6 +56,13 @@ try {
   console.error('Error cargando el catálogo de Servicios:', e);
 }
 
+// Carga (una sola vez) la ficha completa y aprobada del Servicio 01.
+try {
+  require('./db/seed-servicio-01').seedServicio01();
+} catch (e) {
+  console.error('Error cargando la ficha del Servicio 01:', e);
+}
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const PROD = process.env.NODE_ENV === 'production';
