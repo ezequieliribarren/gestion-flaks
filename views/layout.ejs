@@ -322,6 +322,22 @@
     </script>
   <% } %>
 
+  <!-- Modales flotantes: se mueven a <body> al abrirse porque ".page-enter" anima
+       "transform" sobre el contenido principal, y cualquier transform en un ancestro
+       (aunque termine en la identidad) rompe "position: fixed" de sus hijos. -->
+  <script>
+    function abrirModal(id) {
+      var m = document.getElementById(id);
+      if (!m) return;
+      if (m.parentElement !== document.body) document.body.appendChild(m);
+      m.hidden = false;
+    }
+    function cerrarModal(id) {
+      var m = document.getElementById(id);
+      if (m) m.hidden = true;
+    }
+  </script>
+
   <!-- Menú de "Agregar" rápido (sidebar desktop + header mobile) -->
   <script>
     (function () {
